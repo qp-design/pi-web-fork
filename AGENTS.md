@@ -1,4 +1,4 @@
-# Pi Agent Web - Development Notes
+# QJ TEAM 智能体 - Development Notes
 
 ## Quick Start
 
