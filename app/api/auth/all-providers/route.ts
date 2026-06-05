@@ -1,4 +1,4 @@
-import { AuthStorage, ModelRegistry } from "@earendil-works/pi-coding-agent";
+import { getPi } from "@/lib/pi";
 
 export const dynamic = "force-dynamic";
 
@@ -7,6 +7,7 @@ const OAUTH_PROVIDER_IDS = new Set(["anthropic", "github-copilot", "openai-codex
 
 export async function GET() {
   try {
+    const { AuthStorage, ModelRegistry } = await getPi();
     const authStorage = AuthStorage.create();
     const registry = ModelRegistry.create(authStorage);
     const all = registry.getAll();

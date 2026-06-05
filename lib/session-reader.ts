@@ -1,15 +1,22 @@
-import { SessionManager, buildSessionContext as piBuildSessionContext, getAgentDir } from "@earendil-works/pi-coding-agent";
 import type { SessionEntry, SessionInfo, SessionContext, SessionTreeNode, AssistantMessage } from "./types";
 import type { SessionEntry as PiSessionEntry, SessionInfo as PiSessionInfo } from "@earendil-works/pi-coding-agent";
 import { normalizeToolCalls } from "./normalize";
+import { getPi } from "./pi";
 
-export { getAgentDir };
+export { getPi };
 
-export function getSessionsDir(): string {
-  return `${getAgentDir()}/sessions`;
+export async function getAgentDir(): Promise<string> {
+  const mod = await getPi();
+  return mod.getAgentDir();
+}
+
+export async function getSessionsDir(): Promise<string> {
+  const dir = await getAgentDir();
+  return `${dir}/sessions`;
 }
 
 export async function listAllSessions(): Promise<SessionInfo[]> {
+  const { SessionManager } = await getPi();
   const piSessions: PiSessionInfo[] = await SessionManager.listAll();
   const pathToId = new Map<string, string>();
   for (const s of piSessions) pathToId.set(s.path, s.id);
@@ -62,7 +69,8 @@ export function invalidateSessionPathCache(sessionId: string): void {
   getPathCache().delete(sessionId);
 }
 
-export function getSessionEntries(filePath: string): SessionEntry[] {
+export async function getSessionEntries(filePath: string): Promise<SessionEntry[]> {
+  const { SessionManager } = await getPi();
   const entries = SessionManager.open(filePath).getEntries();
   return entries as unknown as SessionEntry[];
 }
@@ -103,10 +111,11 @@ export function buildTree(entries: SessionEntry[]): SessionTreeNode[] {
   return roots;
 }
 
-export function buildSessionContext(entries: SessionEntry[], leafId?: string | null): SessionContext {
+export async function buildSessionContext(entries: SessionEntry[], leafId?: string | null): Promise<SessionContext> {
   const byId = new Map<string, SessionEntry>();
   for (const e of entries) byId.set(e.id, e);
 
+  const { buildSessionContext: piBuildSessionContext } = await getPi();
   const piEntries = entries as unknown as PiSessionEntry[];
   const piCtx = piBuildSessionContext(piEntries, leafId, byId as unknown as Map<string, PiSessionEntry>);
 

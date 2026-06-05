@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "fs";
 import { join } from "path";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
 import {
   resolveSessionPath,
   invalidateSessionPathCache,
   buildSessionContext,
   listAllSessions,
+  getPi,
 } from "@/lib/session-reader";
 import { getRpcSession } from "@/lib/rpc-manager";
 
@@ -21,11 +21,12 @@ export async function GET(
       return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }
 
+    const { SessionManager } = await getPi();
     const sm = SessionManager.open(filePath);
     const entries = sm.getEntries() as never;
     const tree = sm.getTree();
     const leafId = sm.getLeafId();
-    const context = buildSessionContext(entries, leafId);
+    const context = await buildSessionContext(entries, leafId);
 
     const header = sm.getHeader();
     let modified = header?.timestamp ?? new Date().toISOString();
@@ -91,6 +92,7 @@ export async function PATCH(
     if (!filePath) {
       return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }
+    const { SessionManager } = await getPi();
     const sm = SessionManager.open(filePath);
     sm.appendSessionInfo(name.trim());
     return NextResponse.json({ ok: true });

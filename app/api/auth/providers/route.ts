@@ -1,9 +1,10 @@
-import { AuthStorage } from "@earendil-works/pi-coding-agent";
+import { getPi } from "@/lib/pi";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
+    const { AuthStorage } = await getPi();
     const authStorage = AuthStorage.create();
     const providers = authStorage.getOAuthProviders();
 
