@@ -1,7 +1,22 @@
 import { NextResponse } from "next/server";
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "fs";
+import { homedir } from "os";
 import { join, dirname } from "path";
-import { getAgentDir } from "@earendil-works/pi-coding-agent";
+
+// NOTE: we inline getAgentDir() here instead of importing from
+// @earendil-works/pi-coding-agent to avoid module-level import-time
+// failures (config.js calls readFileSync(packageJsonPath) at import time,
+// which can fail on some server environments with restricted filesystems).
+// Falls back gracefully if homedir() is unavailable.
+function getAgentDir(): string {
+  const envDir = process.env.PI_CODING_AGENT_DIR || process.env.TAU_CODING_AGENT_DIR;
+  if (envDir) return envDir.replace(/^~(?=$|\/|\\)/, homedir());
+  try {
+    return join(homedir(), ".pi", "agent");
+  } catch {
+    return join(process.cwd(), ".pi", "agent");
+  }
+}
 
 export const dynamic = "force-dynamic";
 
@@ -10,9 +25,9 @@ function getModelsPath(): string {
 }
 
 function readModelsJson(): Record<string, unknown> {
-  const path = getModelsPath();
-  if (!existsSync(path)) return { providers: {} };
   try {
+    const path = getModelsPath();
+    if (!existsSync(path)) return { providers: {} };
     return JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
   } catch {
     return { providers: {} };
@@ -27,7 +42,15 @@ function writeModelsJson(data: Record<string, unknown>): void {
 }
 
 export async function GET() {
-  return NextResponse.json(readModelsJson());
+  try {
+    return NextResponse.json(readModelsJson());
+  } catch (error) {
+    console.error("[models-config] GET error:", error);
+    return NextResponse.json(
+      { error: `Failed to read models config: ${String(error)}` },
+      { status: 500 }
+    );
+  }
 }
 
 export async function PUT(req: Request) {
