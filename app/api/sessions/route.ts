@@ -6,6 +6,7 @@ export async function GET() {
     const sessions = await listAllSessions();
     return NextResponse.json({ sessions });
   } catch (error) {
+    console.error("[sessions] GET error:", error);
     return NextResponse.json(
       { error: String(error) },
       { status: 500 }
