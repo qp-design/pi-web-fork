@@ -15,6 +15,8 @@ interface Props {
   selectedCwd?: string | null;
   onCwdChange?: (cwd: string | null) => void;
   onOpenFile?: (filePath: string, fileName: string) => void;
+  onOpenLocalFile?: (fileName: string, content: string, mimeType: string, file?: File) => void;
+  onSendLocalFolder?: (folderName: string, files: Array<{ name: string; file: File }>) => void;
   explorerRefreshKey?: number;
   onAtMention?: (relativePath: string) => void;
 }
@@ -196,7 +198,7 @@ function PiAgentTitle() {
   );
 }
 
-export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSession, initialSessionId, onInitialRestoreDone, refreshKey, onSessionDeleted, selectedCwd: selectedCwdProp, onCwdChange, onOpenFile, explorerRefreshKey, onAtMention }: Props) {
+export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSession, initialSessionId, onInitialRestoreDone, refreshKey, onSessionDeleted, selectedCwd: selectedCwdProp, onCwdChange, onOpenFile, onOpenLocalFile, onSendLocalFolder, explorerRefreshKey, onAtMention }: Props) {
   const [allSessions, setAllSessions] = useState<SessionInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -749,6 +751,8 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
               <FileExplorer
                 cwd={selectedCwdProp ?? selectedCwd!}
                 onOpenFile={onOpenFile ?? (() => {})}
+                onOpenLocalFile={onOpenLocalFile}
+                onSendLocalFolder={onSendLocalFolder}
                 refreshKey={explorerKey}
                 onAtMention={onAtMention}
               />

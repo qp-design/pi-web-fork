@@ -197,12 +197,64 @@ export function AppShell() {
 
   const handleOpenFile = useCallback((filePath: string, fileName: string) => {
     const tabId = `file:${filePath}`;
+    localFileCacheRef.current.delete(tabId);
     setFileTabs((prev) => {
       if (prev.find((t) => t.id === tabId)) return prev;
       return [...prev, { id: tabId, label: fileName, filePath }];
     });
     setActiveFileTabId(tabId);
     setRightPanelOpen(true);
+  }, []);
+
+  const localFileCacheRef = useRef<Map<string, { content: string; mimeType: string; file?: File }>>(new Map());
+
+  const handleOpenLocalFile = useCallback((fileName: string, content: string, mimeType: string, file?: File) => {
+    const tabId = `local:${fileName}`;
+    localFileCacheRef.current.set(tabId, { content, mimeType, file });
+    setFileTabs((prev) => {
+      if (prev.find((t) => t.id === tabId)) return prev;
+      return [...prev, { id: tabId, label: fileName, filePath: tabId }];
+    });
+    setActiveFileTabId(tabId);
+    setRightPanelOpen(true);
+  }, []);
+
+  const handleSendLocalToAgent = useCallback((tabId: string) => {
+    const cached = localFileCacheRef.current.get(tabId);
+    if (!cached) return;
+
+    if (cached.mimeType.startsWith("image/")) {
+      // Image: add as attachment
+      if (cached.file) {
+        chatInputRef.current?.addImages?.([cached.file]);
+      }
+    } else {
+      // Text: insert as code block
+      const label = tabId.replace(/^local:/, "");
+      const ext = label.split(".").pop() ?? "";
+      const snippet = cached.content.length > 8000
+        ? cached.content.slice(0, 8000) + `\n... (truncated, ${cached.content.length} bytes total)`
+        : cached.content;
+      chatInputRef.current?.insertText(`Please analyze this file:
+\`\`\`${ext}
+${snippet}
+\`\`\``);
+    }
+  }, []);
+
+  const handleSendLocalFolder = useCallback(async (folderName: string, files: Array<{ name: string; file: File }>) => {
+    const MAX_TOTAL = 40000;
+    let size = 0;
+    const parts: string[] = [`Analyze this folder: **${folderName}** (${files.length} files)\n`];
+    for (const f of files) {
+      let content: string;
+      try { content = await f.file.text(); } catch { content = `[binary: ${f.file.type || "unknown"}]`; }
+      if (size + content.length > MAX_TOTAL) { parts.push(`\n... (truncated, ${MAX_TOTAL} byte limit)`); break; }
+      const ext = f.name.split(".").pop() ?? "";
+      parts.push(`\n**${f.name}**\n\`\`\`${ext}\n${content}\n\`\`\``);
+      size += content.length;
+    }
+    chatInputRef.current?.insertText(parts.join("\n"));
   }, []);
 
   const handleCloseFileTab = useCallback((tabId: string) => {
@@ -239,6 +291,8 @@ export function AppShell() {
         selectedCwd={selectedSession?.cwd ?? newSessionCwd ?? null}
         onCwdChange={handleCwdChange}
         onOpenFile={handleOpenFile}
+        onOpenLocalFile={handleOpenLocalFile}
+        onSendLocalFolder={handleSendLocalFolder}
         explorerRefreshKey={explorerRefreshKey}
         onAtMention={handleAtMention}
       />
@@ -616,7 +670,17 @@ export function AppShell() {
         {/* File content */}
         <div style={{ flex: 1, overflow: "hidden" }}>
           {activeFileTab?.filePath ? (
-            <FileViewer filePath={activeFileTab.filePath} cwd={activeCwd ?? undefined} />
+            <FileViewer
+              filePath={activeFileTab.filePath}
+              cwd={activeCwd ?? undefined}
+              localContent={localFileCacheRef.current.get(activeFileTab.id)?.content}
+              localMimeType={localFileCacheRef.current.get(activeFileTab.id)?.mimeType}
+              onSendToAgent={
+                activeFileTab.id.startsWith("local:")
+                  ? () => handleSendLocalToAgent(activeFileTab.id)
+                  : undefined
+              }
+            />
           ) : (
             <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-dim)", fontSize: 12 }}>
               No file open

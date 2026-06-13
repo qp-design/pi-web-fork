@@ -12,6 +12,12 @@ import { encodeFilePathForApi, getFileName, getRelativeFilePath } from "@/lib/fi
 interface Props {
   filePath: string;
   cwd?: string;
+  /** Pre-loaded content for local files (avoids API call). */
+  localContent?: string;
+  /** MIME type for local content. */
+  localMimeType?: string;
+  /** Called when user clicks "Send to Agent" (local files only). */
+  onSendToAgent?: () => void;
 }
 
 interface FileData {
@@ -270,7 +276,7 @@ function DiffView({ oldContent, newContent }: { oldContent: string; newContent: 
   );
 }
 
-function ImageViewer({ filePath, cwd }: { filePath: string; cwd?: string }) {
+function ImageViewer({ filePath, cwd, localSrc, onSendToAgent }: { filePath: string; cwd?: string; localSrc?: string; onSendToAgent?: () => void }) {
   const [watching, setWatching] = useState(false);
   const [bust, setBust] = useState(0);
   const [size, setSize] = useState<number | null>(null);
@@ -313,8 +319,8 @@ function ImageViewer({ filePath, cwd }: { filePath: string; cwd?: string }) {
     };
   }, [filePath]);
 
-  const encoded = encodeFilePathForApi(filePath);
-  const src = `/api/files/${encoded}?type=read${bust ? `&v=${bust}` : ""}`;
+  const encoded = localSrc ? "" : encodeFilePathForApi(filePath);
+  const src = localSrc ?? `/api/files/${encoded}?type=read${bust ? `&v=${bust}` : ""}`;
 
   const formatSizeStr = size != null ? formatSize(size) : null;
 
@@ -355,6 +361,21 @@ function ImageViewer({ filePath, cwd }: { filePath: string; cwd?: string }) {
           />
           {watching ? "live" : "static"}
         </span>
+
+        {/* Send to Agent (local files only) */}
+        {onSendToAgent && (
+          <button
+            onClick={onSendToAgent}
+            title="Send this file to the AI agent for analysis"
+            style={{
+              padding: "2px 10px", fontSize: 11, cursor: "pointer",
+              background: "var(--accent)", color: "#fff",
+              border: "none", borderRadius: 5, fontWeight: 600,
+            }}
+          >
+            Send to Agent
+          </button>
+        )}
       </div>
       <div
         style={{
@@ -404,7 +425,7 @@ function formatDuration(seconds: number): string {
   return `${mins}:${String(secs).padStart(2, "0")}`;
 }
 
-function AudioViewer({ filePath, cwd }: { filePath: string; cwd?: string }) {
+function AudioViewer({ filePath, cwd, localSrc, onSendToAgent }: { filePath: string; cwd?: string; localSrc?: string; onSendToAgent?: () => void }) {
   const [watching, setWatching] = useState(false);
   const [bust, setBust] = useState(0);
   const [size, setSize] = useState<number | null>(null);
@@ -449,8 +470,8 @@ function AudioViewer({ filePath, cwd }: { filePath: string; cwd?: string }) {
     };
   }, [filePath]);
 
-  const encoded = encodeFilePathForApi(filePath);
-  const src = `/api/files/${encoded}?type=read${bust ? `&v=${bust}` : ""}`;
+  const encoded = localSrc ? "" : encodeFilePathForApi(filePath);
+  const src = localSrc ?? `/api/files/${encoded}?type=read${bust ? `&v=${bust}` : ""}`;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden" }}>
@@ -489,6 +510,21 @@ function AudioViewer({ filePath, cwd }: { filePath: string; cwd?: string }) {
           />
           {watching ? "live" : "static"}
         </span>
+
+        {/* Send to Agent (local files only) */}
+        {onSendToAgent && (
+          <button
+            onClick={onSendToAgent}
+            title="Send this file to the AI agent for analysis"
+            style={{
+              padding: "2px 10px", fontSize: 11, cursor: "pointer",
+              background: "var(--accent)", color: "#fff",
+              border: "none", borderRadius: 5, fontWeight: 600,
+            }}
+          >
+            Send to Agent
+          </button>
+        )}
       </div>
       <div
         style={{
@@ -521,21 +557,32 @@ function AudioViewer({ filePath, cwd }: { filePath: string; cwd?: string }) {
   );
 }
 
-export function FileViewer({ filePath, cwd }: Props) {
+export function FileViewer({ filePath, cwd, localContent, localMimeType, onSendToAgent }: Props) {
+  // Local binary files (blob URLs for images/audio)
+  if (localContent && localMimeType) {
+    if (localMimeType.startsWith("image/")) {
+      return <ImageViewer filePath={filePath} cwd={cwd} localSrc={localContent} onSendToAgent={onSendToAgent} />;
+    }
+    if (localMimeType.startsWith("audio/")) {
+      return <AudioViewer filePath={filePath} cwd={cwd} localSrc={localContent} onSendToAgent={onSendToAgent} />;
+    }
+  }
   if (isImagePath(filePath)) {
     return <ImageViewer filePath={filePath} cwd={cwd} />;
   }
   if (isAudioPath(filePath)) {
     return <AudioViewer filePath={filePath} cwd={cwd} />;
   }
-  return <TextFileViewer filePath={filePath} cwd={cwd} />;
+  return <TextFileViewer filePath={filePath} cwd={cwd} localContent={localContent} onSendToAgent={onSendToAgent} />;
 }
 
-function TextFileViewer({ filePath, cwd }: Props) {
+function TextFileViewer({ filePath, cwd, localContent, onSendToAgent }: Props) {
   const { isDark } = useTheme();
-  const [data, setData] = useState<FileData | null>(null);
+  const [data, setData] = useState<FileData | null>(
+    localContent ? { content: localContent, language: "text", size: localContent.length } : null
+  );
   const [prevContent, setPrevContent] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!localContent);
   const [error, setError] = useState<string | null>(null);
   const [previewMode, setPreviewMode] = useState(false);
   const [viewMode, setViewMode] = useState<"source" | "diff">("source");
@@ -543,6 +590,16 @@ function TextFileViewer({ filePath, cwd }: Props) {
   const [watching, setWatching] = useState(false);
   const [changeCount, setChangeCount] = useState(0);
   const esRef = useRef<EventSource | null>(null);
+  const isLocal = !!localContent;
+
+  useEffect(() => {
+    if (localContent) {
+      const isMd = filePath.toLowerCase().endsWith(".md");
+      setData({ content: localContent, language: isMd ? "markdown" : "text", size: localContent.length });
+      setLoading(false);
+      if (isMd) setPreviewMode(true);
+    }
+  }, [localContent, filePath]);
 
   const fetchContent = useCallback((filePath: string, isRefresh = false) => {
     const encoded = encodeFilePathForApi(filePath);
@@ -570,8 +627,9 @@ function TextFileViewer({ filePath, cwd }: Props) {
       });
   }, []);
 
-  // Initial load + SSE watch setup
+  // Initial load + SSE watch setup (server files only)
   useEffect(() => {
+    if (isLocal) return;
     setLoading(true);
     setError(null);
     setData(null);
@@ -781,6 +839,22 @@ function TextFileViewer({ filePath, cwd }: Props) {
               Raw
             </button>
           </div>
+        )}
+
+        {/* Send to Agent (local files only) */}
+        {onSendToAgent && (
+          <button
+            onClick={onSendToAgent}
+            title="Send this file to the AI agent for analysis"
+            style={{
+              padding: "2px 10px", fontSize: 11, cursor: "pointer",
+              background: "var(--accent)", color: "#fff",
+              border: "none", borderRadius: 5,
+              fontWeight: 600, marginLeft: "auto",
+            }}
+          >
+            Send to Agent
+          </button>
         )}
       </div>
 
