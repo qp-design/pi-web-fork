@@ -298,6 +298,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         setAgentPhase({ kind: "waiting_model" });
         break;
       }
+      case "turn_end":
+        setAgentPhase(null);
+        break;
       case "tool_execution_start": {
         const id = event.toolCallId as string;
         const name = event.toolName as string;

@@ -291,7 +291,15 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
 
   const handleDefaultCwd = useCallback(async () => {
     try {
-      const res = await fetch("/api/default-cwd", { method: "POST" });
+      // 从 URL 参数中读取 CWD 值作为文件夹名称
+      const params = new URLSearchParams(window.location.search);
+      const cwdParam = params.get("CWD") || params.get("cwd") || "12313123";
+
+      const res = await fetch("/api/default-cwd", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cwdParam ? { cwd: cwdParam } : {}),
+      });
       const data = await res.json() as { cwd?: string; error?: string };
       if (data.cwd) {
         setSelectedCwd(data.cwd);

@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新增文件夹 — Default CWD</title>
+    <style>
+        :root {
+            --bg: #f0f2f5;
+            --surface: #fff;
+            --primary: #1677ff;
+            --primary-dark: #0958d9;
+            --text: #1f1f1f;
+            --text-2: #666;
+            --text-3: #999;
+            --border: #e8e8e8;
+            --success: #52c41a;
+            --error: #ff4d4f;
+            --radius: 8px;
+            --shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            background: var(--surface);
+            border-radius: 16px;
+            box-shadow: var(--shadow);
+            padding: 40px;
+            width: 90%;
+            max-width: 480px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+        .header h1 { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+        .header p { color: var(--text-2); font-size: 13px; }
+        .header code {
+            background: #e6f4ff;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: var(--primary);
+        }
+
+        .info-card {
+            background: #fafafa;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px 20px;
+            margin-bottom: 22px;
+        }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 14px;
+        }
+        .info-row:last-child { border-bottom: none; }
+        .info-label { font-weight: 600; color: var(--text-2); white-space: nowrap; }
+        .info-value { color: var(--text); text-align: right; word-break: break-all; }
+        .info-value.highlight {
+            color: var(--primary);
+            font-weight: 700;
+            font-size: 18px;
+        }
+        .info-value.muted { color: var(--text-3); font-style: italic; }
+
+        .preview-box {
+            background: linear-gradient(135deg, #e6f4ff, #f0f5ff);
+            border: 2px dashed var(--primary);
+            border-radius: var(--radius);
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 22px;
+        }
+        .preview-box .icon { font-size: 40px; margin-bottom: 6px; }
+        .preview-box .name {
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--primary);
+            word-break: break-all;
+        }
+        .preview-box .path {
+            font-size: 12px;
+            color: var(--text-3);
+            margin-top: 6px;
+            font-family: 'SF Mono', 'Fira Code', monospace;
+        }
+
+        .btn-create {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: var(--radius);
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: inherit;
+            background: var(--primary);
+            color: #fff;
+        }
+        .btn-create:hover {
+            background: var(--primary-dark);
+            box-shadow: 0 4px 16px rgba(22,119,255,0.3);
+        }
+        .btn-create:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .message {
+            margin-top: 14px;
+            padding: 12px 16px;
+            border-radius: var(--radius);
+            font-size: 14px;
+            font-weight: 500;
+            display: none;
+            white-space: pre-line;
+        }
+        .message.success { display: block; background: #f6ffed; border: 1px solid #b7eb8f; color: #389e0d; }
+        .message.error   { display: block; background: #fff2f0; border: 1px solid #ffccc7; color: #cf1322; }
+        .message.info    { display: block; background: #e6f4ff; border: 1px solid #91caff; color: #0958d9; }
+
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2.5px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+            vertical-align: middle;
+            margin-right: 6px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>📁 新增文件夹</h1>
+        <p>文件夹名称取自地址参数 <code>CWD</code> 的值，调用 <code>/api/default-cwd</code> 创建</p>
+    </div>
+
+    <div class="info-card">
+        <div class="info-row">
+            <span class="info-label">📁 文件夹名称</span>
+            <span class="info-value highlight" id="folderNameDisplay">—</span>
+        </div>
+        <div class="info-row">
+            <span class="info-label">📂 创建位置</span>
+            <span class="info-value" id="homeDirDisplay">~/</span>
+        </div>
+    </div>
+
+    <div class="preview-box">
+        <div class="icon">📁</div>
+        <div class="name" id="previewName">—</div>
+        <div class="path" id="previewPath"></div>
+    </div>
+
+    <button class="btn-create" id="createBtn" onclick="createFolder()">
+        ➕ 新增文件夹
+    </button>
+
+    <div class="message" id="message"></div>
+</div>
+
+<script>
+    // ========== 从 URL 参数读取 CWD 作为文件夹名 ==========
+    const params = new URLSearchParams(window.location.search);
+    const cwdValue = (params.get('CWD') || params.get('cwd') || '').trim();
+
+    const folderNameDisplay = document.getElementById('folderNameDisplay');
+    const previewName       = document.getElementById('previewName');
+    const previewPath       = document.getElementById('previewPath');
+    const createBtn         = document.getElementById('createBtn');
+    const msgEl             = document.getElementById('message');
+
+    if (cwdValue) {
+        folderNameDisplay.textContent = cwdValue;
+        previewName.textContent = '📁 ' + cwdValue;
+        previewPath.textContent = '将在用户主目录下创建: ~/' + cwdValue;
+    } else {
+        folderNameDisplay.textContent = '（未提供）';
+        folderNameDisplay.className = 'info-value muted';
+        previewName.textContent = '请在 URL 中提供 CWD 参数';
+        previewPath.textContent = '例如: ?CWD=新文件夹名';
+        createBtn.disabled = true;
+    }
+
+    // ========== 调用 /api/default-cwd 创建文件夹 ==========
+    async function createFolder() {
+        if (!cwdValue) {
+            showMsg('error', '❌ URL 中未提供 CWD 参数');
+            return;
+        }
+
+        createBtn.disabled = true;
+        createBtn.innerHTML = '<span class="spinner"></span> 创建中...';
+
+        try {
+            const response = await fetch('/api/default-cwd', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ cwd: cwdValue })
+            });
+
+            const data = await response.json();
+
+            if (response.ok && data.cwd) {
+                showMsg('success',
+                    '✅ 文件夹创建成功！\n' +
+                    '📁 名称: ' + cwdValue + '\n' +
+                    '📂 路径: ' + data.cwd
+                );
+                previewName.textContent = '📁 ' + cwdValue + ' ✅';
+                previewPath.textContent = '已创建: ' + data.cwd;
+            } else {
+                throw new Error(data.error || '创建失败');
+            }
+        } catch (err) {
+            showMsg('error', '❌ 创建失败: ' + (err.message || '网络请求失败'));
+        } finally {
+            createBtn.disabled = false;
+            createBtn.innerHTML = '➕ 新增文件夹';
+        }
+    }
+
+    function showMsg(type, text) {
+        msgEl.className = 'message ' + type;
+        msgEl.textContent = text;
+    }
+
+    console.log('📁 新增文件夹工具就绪');
+    console.log('   CWD 参数:', cwdValue || '(未提供)');
+    console.log('   调用接口: POST /api/default-cwd');
+</script>
+
+</body>
+</html>

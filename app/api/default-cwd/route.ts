@@ -4,11 +4,29 @@ import { homedir } from "os";
 import { join } from "path";
 
 // POST /api/default-cwd
-// Creates ~/pi-cwd-<YYYYMMDD> if it doesn't exist and returns the path.
-export async function POST() {
+// - 如果请求体包含 `cwd` 参数，则在用户主目录下创建以该值命名的文件夹
+// - 否则沿用默认行为：创建 ~/pi-cwd-<YYYYMMDD>
+export async function POST(req: Request) {
   try {
-    const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-    const dir = join(homedir(), `pi-cwd-${date}`);
+    let body: { cwd?: string } = {};
+    try {
+      body = await req.json();
+    } catch {
+      // 请求体为空或非 JSON，使用默认行为
+    }
+
+    const cwdParam = body.cwd?.trim();
+    let dir: string;
+
+    if (cwdParam) {
+      // 使用 URL 参数传入的 CWD 值作为文件夹名
+      dir = join(homedir(), cwdParam);
+    } else {
+      // 默认行为：按日期创建
+      const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+      dir = join(homedir(), `pi-cwd-${date}`);
+    }
+
     mkdirSync(dir, { recursive: true });
     return NextResponse.json({ cwd: dir });
   } catch (error) {
