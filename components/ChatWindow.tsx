@@ -112,6 +112,11 @@ export function ChatWindow({ session, newSessionCwd, onAgentEnd, onSessionCreate
   // 监听 agent 结束 → 拉取最新 schema 并通过 postMessage 发送到父窗口
   useSchemaBroadcast(agentRunning);
 
+  // DEBUG: 跟踪 agentRunning 状态变化
+  useEffect(() => {
+    console.log("[ChatWindow] agentRunning changed to:", agentRunning, "→ isStreaming passed to ChatInput:", agentRunning);
+  }, [agentRunning]);
+
   const { soundEnabled, onSoundToggle, playDoneSound } = useAudio();
   const playDoneSoundRef = useRef(playDoneSound);
   playDoneSoundRef.current = playDoneSound;
