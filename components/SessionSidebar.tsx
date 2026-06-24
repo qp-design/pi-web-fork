@@ -293,7 +293,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
     try {
       // 从 URL 参数中读取 CWD 值作为文件夹名称
       const params = new URLSearchParams(window.location.search);
-      const cwdParam = params.get("CWD") || params.get("cwd") || "12313123";
+      const cwdParam = params.get("CWD") || params.get("cwd") || "";
 
       const res = await fetch("/api/default-cwd", {
         method: "POST",
