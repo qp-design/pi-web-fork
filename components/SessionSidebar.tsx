@@ -298,7 +298,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
       const res = await fetch("/api/default-cwd", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cwdParam ? { cwd: cwdParam } : {}),
+        body: JSON.stringify(cwdParam ? { cwd: 'pi-cwd-' + cwdParam } : {}),
       });
       const data = await res.json() as { cwd?: string; error?: string };
       if (data.cwd) {
