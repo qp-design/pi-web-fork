@@ -256,7 +256,7 @@ function AddSkillPanel({
 
   const installPath =
     scope === "global"
-      ? "~/.pi/agent/skills/"
+      ? "/root/global/.pi/agent/skills/"
       : "/root/skill/.pi/agent/skills/";
 
   return (
