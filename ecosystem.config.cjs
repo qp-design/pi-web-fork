@@ -25,9 +25,6 @@ module.exports = {
         NODE_ENV: "production",
         PORT: "30141",
         HOSTNAME: "127.0.0.1", // 仅本地监听，由 nginx 反代
-
-        // 自定义 pi 数据目录 → sessions/skills/models 统一存于此
-        PI_CODING_AGENT_DIR: "/root/skill/.pi/agent",
       },
 
       // ------- 进程控制 -------

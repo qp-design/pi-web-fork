@@ -18,12 +18,8 @@ export async function POST(req: Request) {
     console.log(`[skills/install] running: npx ${args.join(" ")}`);
     const { stdout, stderr } = await runNpx(args, {
       timeout: 60000,
-      cwd: !isGlobal ? "/root/skill" : undefined,
-      env: {
-        ...process.env,
-        FORCE_COLOR: "0",
-        ...(isGlobal ? { HOME: "/root/global" } : {}),
-      },
+      cwd: !isGlobal && cwd ? cwd : undefined,
+      env: { ...process.env, FORCE_COLOR: "0" },
     });
 
     const output = (stdout + stderr).replace(ANSI_RE, "");
