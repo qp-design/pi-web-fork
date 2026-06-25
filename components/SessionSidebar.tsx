@@ -221,14 +221,17 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
       const res = await fetch("/api/sessions");
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json() as { sessions: SessionInfo[] };
-      if(isEmpty(data.sessions)) {
+
+      const params = new URLSearchParams(window.location.search);
+      const cwdParam = params.get("CWD") || params.get("cwd") || "";
+      console.log('params=>', params, cwdParam);
+      const list = data.sessions.filter((e) => e.cwd.includes(cwdParam));
+      if(isEmpty(list)) {
         handleDefaultCwd();
         return;
       }
-      const params = new URLSearchParams(window.location.search);
-      const cwdParam = params.get("CWD") || params.get("cwd") || "";
 
-      setAllSessions(data.sessions.filter((e) => e.cwd.includes(cwdParam)));
+      setAllSessions(list);
       setError(null);
       if (!showLoading) {
         setSessionRefreshDone(true);
