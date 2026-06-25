@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import type { SessionInfo } from "@/lib/types";
 import { FileExplorer } from "./FileExplorer";
+import {isEmpty} from "es-toolkit/compat";
 
 interface Props {
   selectedSessionId: string | null;
@@ -220,7 +221,14 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
       const res = await fetch("/api/sessions");
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json() as { sessions: SessionInfo[] };
-      setAllSessions(data.sessions);
+      if(isEmpty(data.sessions)) {
+        handleDefaultCwd();
+        return;
+      }
+      const params = new URLSearchParams(window.location.search);
+      const cwdParam = params.get("CWD") || params.get("cwd") || "";
+
+      setAllSessions(data.sessions.filter((e) => e.cwd.includes(cwdParam)));
       setError(null);
       if (!showLoading) {
         setSessionRefreshDone(true);
@@ -260,7 +268,6 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
   // Auto-select cwd and restore session from URL on first load
   useEffect(() => {
     if (allSessions.length === 0) return;
-
     if (selectedCwd === null) {
       // If restoring a session, set cwd to match that session
       if (initialSessionId && !restoredRef.current) {
@@ -274,7 +281,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
         // Session not found — notify parent so it can show the placeholder
         onInitialRestoreDone?.();
       }
-      const cwds = getRecentCwds(allSessions);
+      const cwds= getRecentCwds(allSessions);
       if (cwds.length > 0) setSelectedCwd(cwds[0]);
     }
   }, [allSessions, selectedCwd, initialSessionId, onSelectSession, onInitialRestoreDone]);
@@ -469,178 +476,178 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
             </span>
           </button>
 
-          {dropdownOpen && (
-            <div
-              style={{
-                position: "absolute",
-                top: "calc(100% + 4px)",
-                left: 0,
-                right: 0,
-                zIndex: 100,
-                background: "var(--bg)",
-                border: "1px solid var(--border)",
-                borderRadius: 8,
-                boxShadow: "0 6px 20px rgba(0,0,0,0.10)",
-                overflow: "hidden",
-              }}
-            >
-              {recentCwds.map((cwd) => (
-                <button
-                  key={cwd}
-                  onClick={() => {
-                    setSelectedCwd(cwd);
-                    setCustomPathOpen(false);
-                    setCustomPathValue("");
-                    setDropdownOpen(false);
-                  }}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 7,
-                    width: "100%",
-                    padding: "8px 10px",
-                    background: cwd === selectedCwd ? "var(--bg-selected)" : "none",
-                    border: "none",
-                    borderBottom: "1px solid var(--border)",
-                    color: cwd === selectedCwd ? "var(--text)" : "var(--text-muted)",
-                    cursor: "pointer",
-                    textAlign: "left",
-                    fontSize: 11,
-                    fontFamily: "var(--font-mono)",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                  title={cwd}
-                >
-                  {cwd === selectedCwd && (
-                    <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                      <polyline points="1.5 5 4 7.5 8.5 2.5" />
-                    </svg>
-                  )}
-                  {cwd !== selectedCwd && <span style={{ width: 10, flexShrink: 0 }} />}
-                  <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{shortenCwd(cwd, homeDir)}</span>
-                </button>
-              ))}
+          {/*{dropdownOpen && (*/}
+          {/*  <div*/}
+          {/*    style={{*/}
+          {/*      position: "absolute",*/}
+          {/*      top: "calc(100% + 4px)",*/}
+          {/*      left: 0,*/}
+          {/*      right: 0,*/}
+          {/*      zIndex: 100,*/}
+          {/*      background: "var(--bg)",*/}
+          {/*      border: "1px solid var(--border)",*/}
+          {/*      borderRadius: 8,*/}
+          {/*      boxShadow: "0 6px 20px rgba(0,0,0,0.10)",*/}
+          {/*      overflow: "hidden",*/}
+          {/*    }}*/}
+          {/*  >*/}
+          {/*    {recentCwds.map((cwd) => (*/}
+          {/*      <button*/}
+          {/*        key={cwd}*/}
+          {/*        onClick={() => {*/}
+          {/*          setSelectedCwd(cwd);*/}
+          {/*          setCustomPathOpen(false);*/}
+          {/*          setCustomPathValue("");*/}
+          {/*          setDropdownOpen(false);*/}
+          {/*        }}*/}
+          {/*        style={{*/}
+          {/*          display: "flex",*/}
+          {/*          alignItems: "center",*/}
+          {/*          gap: 7,*/}
+          {/*          width: "100%",*/}
+          {/*          padding: "8px 10px",*/}
+          {/*          background: cwd === selectedCwd ? "var(--bg-selected)" : "none",*/}
+          {/*          border: "none",*/}
+          {/*          borderBottom: "1px solid var(--border)",*/}
+          {/*          color: cwd === selectedCwd ? "var(--text)" : "var(--text-muted)",*/}
+          {/*          cursor: "pointer",*/}
+          {/*          textAlign: "left",*/}
+          {/*          fontSize: 11,*/}
+          {/*          fontFamily: "var(--font-mono)",*/}
+          {/*          overflow: "hidden",*/}
+          {/*          textOverflow: "ellipsis",*/}
+          {/*          whiteSpace: "nowrap",*/}
+          {/*        }}*/}
+          {/*        title={cwd}*/}
+          {/*      >*/}
+          {/*        {cwd === selectedCwd && (*/}
+          {/*          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>*/}
+          {/*            <polyline points="1.5 5 4 7.5 8.5 2.5" />*/}
+          {/*          </svg>*/}
+          {/*        )}*/}
+          {/*        {cwd !== selectedCwd && <span style={{ width: 10, flexShrink: 0 }} />}*/}
+          {/*        <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{shortenCwd(cwd, homeDir)}</span>*/}
+          {/*      </button>*/}
+          {/*    ))}*/}
 
-              {/* Default cwd shortcut */}
-              {!customPathOpen && (
-                <button
-                  onClick={(e) => { e.stopPropagation(); handleDefaultCwd(); }}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 7,
-                    width: "100%",
-                    padding: "8px 10px",
-                    background: "none",
-                    border: "none",
-                    borderTop: recentCwds.length > 0 ? "1px solid var(--border)" : "none",
-                    color: "var(--text-muted)",
-                    cursor: "pointer",
-                    textAlign: "left",
-                    fontSize: 11,
-                  }}
-                >
-                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>
-                    <path d="M1 3A1 1 0 0 1 2 2H4L5 3.5H8.5a.5.5 0 0 1 .5.5v4a.5.5 0 0 1-.5.5h-7A.5.5 0 0 1 1 8V3Z" />
-                  </svg>
-                  <span>Use default directory</span>
-                </button>
-              )}
+          {/*    /!* Default cwd shortcut *!/*/}
+          {/*    {!customPathOpen && (*/}
+          {/*      <button*/}
+          {/*        onClick={(e) => { e.stopPropagation(); handleDefaultCwd(); }}*/}
+          {/*        style={{*/}
+          {/*          display: "flex",*/}
+          {/*          alignItems: "center",*/}
+          {/*          gap: 7,*/}
+          {/*          width: "100%",*/}
+          {/*          padding: "8px 10px",*/}
+          {/*          background: "none",*/}
+          {/*          border: "none",*/}
+          {/*          borderTop: recentCwds.length > 0 ? "1px solid var(--border)" : "none",*/}
+          {/*          color: "var(--text-muted)",*/}
+          {/*          cursor: "pointer",*/}
+          {/*          textAlign: "left",*/}
+          {/*          fontSize: 11,*/}
+          {/*        }}*/}
+          {/*      >*/}
+          {/*        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}>*/}
+          {/*          <path d="M1 3A1 1 0 0 1 2 2H4L5 3.5H8.5a.5.5 0 0 1 .5.5v4a.5.5 0 0 1-.5.5h-7A.5.5 0 0 1 1 8V3Z" />*/}
+          {/*        </svg>*/}
+          {/*        <span>Use default directory</span>*/}
+          {/*      </button>*/}
+          {/*    )}*/}
 
-              {/* Custom path entry */}
-              {!customPathOpen ? (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setCustomPathOpen(true);
-                    setTimeout(() => customPathInputRef.current?.focus(), 0);
-                  }}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 7,
-                    width: "100%",
-                    padding: "8px 10px",
-                    background: "none",
-                    border: "none",
-                    color: "var(--text-muted)",
-                    cursor: "pointer",
-                    textAlign: "left",
-                    fontSize: 11,
-                  }}
-                >
-                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" style={{ flexShrink: 0 }}>
-                    <line x1="5" y1="1" x2="5" y2="9" />
-                    <line x1="1" y1="5" x2="9" y2="5" />
-                  </svg>
-                  <span>Custom path…</span>
-                </button>
-              ) : (
-                <div style={{ padding: "6px 8px", borderTop: recentCwds.length > 0 ? "none" : undefined }}>
-                  <input
-                    ref={customPathInputRef}
-                    value={customPathValue}
-                    onChange={(e) => setCustomPathValue(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") commitCustomPath();
-                      if (e.key === "Escape") {
-                        setCustomPathOpen(false);
-                        setCustomPathValue("");
-                      }
-                    }}
-                    placeholder="/path/to/project"
-                    style={{
-                      width: "100%",
-                      fontSize: 11,
-                      fontFamily: "var(--font-mono)",
-                      padding: "5px 8px",
-                      border: "1px solid var(--accent)",
-                      borderRadius: 5,
-                      outline: "none",
-                      background: "var(--bg)",
-                      color: "var(--text)",
-                      boxSizing: "border-box",
-                    }}
-                  />
-                  <div style={{ display: "flex", gap: 5, marginTop: 5 }}>
-                    <button
-                      onClick={commitCustomPath}
-                      style={{
-                        flex: 1,
-                        padding: "4px 0",
-                        background: "var(--accent)",
-                        border: "none",
-                        borderRadius: 5,
-                        color: "#fff",
-                        fontSize: 11,
-                        fontWeight: 600,
-                        cursor: "pointer",
-                      }}
-                    >
-                      Open
-                    </button>
-                    <button
-                      onClick={() => { setCustomPathOpen(false); setCustomPathValue(""); }}
-                      style={{
-                        flex: 1,
-                        padding: "4px 0",
-                        background: "var(--bg-hover)",
-                        border: "1px solid var(--border)",
-                        borderRadius: 5,
-                        color: "var(--text-muted)",
-                        fontSize: 11,
-                        cursor: "pointer",
-                      }}
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+          {/*    /!* Custom path entry *!/*/}
+          {/*    {!customPathOpen ? (*/}
+          {/*      <button*/}
+          {/*        onClick={(e) => {*/}
+          {/*          e.stopPropagation();*/}
+          {/*          setCustomPathOpen(true);*/}
+          {/*          setTimeout(() => customPathInputRef.current?.focus(), 0);*/}
+          {/*        }}*/}
+          {/*        style={{*/}
+          {/*          display: "flex",*/}
+          {/*          alignItems: "center",*/}
+          {/*          gap: 7,*/}
+          {/*          width: "100%",*/}
+          {/*          padding: "8px 10px",*/}
+          {/*          background: "none",*/}
+          {/*          border: "none",*/}
+          {/*          color: "var(--text-muted)",*/}
+          {/*          cursor: "pointer",*/}
+          {/*          textAlign: "left",*/}
+          {/*          fontSize: 11,*/}
+          {/*        }}*/}
+          {/*      >*/}
+          {/*        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" style={{ flexShrink: 0 }}>*/}
+          {/*          <line x1="5" y1="1" x2="5" y2="9" />*/}
+          {/*          <line x1="1" y1="5" x2="9" y2="5" />*/}
+          {/*        </svg>*/}
+          {/*        <span>Custom path…</span>*/}
+          {/*      </button>*/}
+          {/*    ) : (*/}
+          {/*      <div style={{ padding: "6px 8px", borderTop: recentCwds.length > 0 ? "none" : undefined }}>*/}
+          {/*        <input*/}
+          {/*          ref={customPathInputRef}*/}
+          {/*          value={customPathValue}*/}
+          {/*          onChange={(e) => setCustomPathValue(e.target.value)}*/}
+          {/*          onKeyDown={(e) => {*/}
+          {/*            if (e.key === "Enter") commitCustomPath();*/}
+          {/*            if (e.key === "Escape") {*/}
+          {/*              setCustomPathOpen(false);*/}
+          {/*              setCustomPathValue("");*/}
+          {/*            }*/}
+          {/*          }}*/}
+          {/*          placeholder="/path/to/project"*/}
+          {/*          style={{*/}
+          {/*            width: "100%",*/}
+          {/*            fontSize: 11,*/}
+          {/*            fontFamily: "var(--font-mono)",*/}
+          {/*            padding: "5px 8px",*/}
+          {/*            border: "1px solid var(--accent)",*/}
+          {/*            borderRadius: 5,*/}
+          {/*            outline: "none",*/}
+          {/*            background: "var(--bg)",*/}
+          {/*            color: "var(--text)",*/}
+          {/*            boxSizing: "border-box",*/}
+          {/*          }}*/}
+          {/*        />*/}
+          {/*        <div style={{ display: "flex", gap: 5, marginTop: 5 }}>*/}
+          {/*          <button*/}
+          {/*            onClick={commitCustomPath}*/}
+          {/*            style={{*/}
+          {/*              flex: 1,*/}
+          {/*              padding: "4px 0",*/}
+          {/*              background: "var(--accent)",*/}
+          {/*              border: "none",*/}
+          {/*              borderRadius: 5,*/}
+          {/*              color: "#fff",*/}
+          {/*              fontSize: 11,*/}
+          {/*              fontWeight: 600,*/}
+          {/*              cursor: "pointer",*/}
+          {/*            }}*/}
+          {/*          >*/}
+          {/*            Open*/}
+          {/*          </button>*/}
+          {/*          <button*/}
+          {/*            onClick={() => { setCustomPathOpen(false); setCustomPathValue(""); }}*/}
+          {/*            style={{*/}
+          {/*              flex: 1,*/}
+          {/*              padding: "4px 0",*/}
+          {/*              background: "var(--bg-hover)",*/}
+          {/*              border: "1px solid var(--border)",*/}
+          {/*              borderRadius: 5,*/}
+          {/*              color: "var(--text-muted)",*/}
+          {/*              fontSize: 11,*/}
+          {/*              cursor: "pointer",*/}
+          {/*            }}*/}
+          {/*          >*/}
+          {/*            Cancel*/}
+          {/*          </button>*/}
+          {/*        </div>*/}
+          {/*      </div>*/}
+          {/*    )}*/}
+          {/*  </div>*/}
+          {/*)}*/}
         </div>
       </div>
 

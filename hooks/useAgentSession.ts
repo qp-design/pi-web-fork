@@ -132,7 +132,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const eventSourceRef = useRef<EventSource | null>(null);
   const sessionIdRef = useRef<string | null>(session?.id ?? null);
   const agentRunningRef = useRef(false);
-  const agentEndedRef = useRef(false); // 防止 agent_end 后 HTTP/2 重连触发 agent_start
   const handleAgentEventRef = useRef<((event: AgentEvent) => void) | null>(null);
   const initialScrollDoneRef = useRef(false);
   const lastUserMsgRef = useRef<HTMLDivElement | null>(null);
@@ -237,13 +236,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     es.onmessage = (e) => {
       try {
         const event = JSON.parse(e.data) as AgentEvent;
-        // DEBUG: 追踪关键事件
-        if (event.type === "agent_start" || event.type === "agent_end" || event.type === "turn_end") {
-          console.log(`[SSE] ${event.type}`, event);
-        }
         handleAgentEventRef.current?.(event);
       } catch {
-        console.warn("[SSE] failed to parse event:", e.data);
+        // ignore
       }
     };
     es.onerror = () => {
@@ -253,12 +248,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         setTimeout(() => {
           if (agentRunningRef.current) connectEvents(sid);
         }, 1000);
-      } else {
-        // agent 已结束或连接已被替换，关闭 EventSource 阻止浏览器自动重连
-        es.close();
-        if (eventSourceRef.current === es) {
-          eventSourceRef.current = null;
-        }
       }
     };
   }, []);
@@ -270,30 +259,15 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const handleAgentEvent = useCallback((event: AgentEvent) => {
     switch (event.type) {
       case "agent_start":
-        // agent_end 后 HTTP/2 可能触发重连，忽略迟到或重连导致的 agent_start
-        if (agentEndedRef.current) {
-          console.log("[AGENT] agent_start IGNORED (agent already ended)");
-          break;
-        }
-        console.log("[AGENT] agent_start → setAgentRunning(true)");
-        agentRunningRef.current = true;
         setAgentRunning(true);
         setAgentPhase({ kind: "waiting_model" });
         dispatch({ type: "start" });
         break;
       case "agent_end":
-        console.log("[AGENT] agent_end → setAgentRunning(false), closing SSE");
-        agentEndedRef.current = true;
-        agentRunningRef.current = false;
         setAgentRunning(false);
         setAgentPhase(null);
         setRetryInfo(null);
         dispatch({ type: "end" });
-        // 关闭 SSE 连接，阻止浏览器自动重连再次触发 agent_start
-        if (eventSourceRef.current) {
-          eventSourceRef.current.close();
-          eventSourceRef.current = null;
-        }
         if (sessionIdRef.current) {
           loadSession(sessionIdRef.current);
           fetch(`/api/agent/${encodeURIComponent(sessionIdRef.current)}`)
@@ -456,7 +430,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       timestamp: Date.now(),
     };
     setMessages((prev) => [...prev, userMsg]);
-    agentEndedRef.current = false;  // 用户主动发新消息，允许 agent_start
     setAgentRunning(true);
     setAgentPhase({ kind: "waiting_model" });
     dispatch({ type: "start" });
