@@ -9,7 +9,7 @@ const notoSansMono = Noto_Sans_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "QJ TEAM 智能体",
+  title: "智元 AI",
   description: "Pi Coding Agent Web Interface",
 };
 

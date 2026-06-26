@@ -1,4 +1,4 @@
-# QJ TEAM 智能体 - Development Notes
+# 智元 AI - Development Notes
 
 ## Quick Start
 
