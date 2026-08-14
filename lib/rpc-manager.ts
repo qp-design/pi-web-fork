@@ -282,6 +282,8 @@ export async function startRpcSession(
   cwd: string,
   toolNames?: string[]
 ): Promise<{ session: AgentSessionWrapper; realSessionId: string }> {
+  console.log(1222, sessionFile);
+  debugger
   const registry = getRegistry();
   const locks = getLocks();
 
@@ -292,6 +294,7 @@ export async function startRpcSession(
   if (inflight) return inflight;
 
   const starting = (async () => {
+    debugger
     const { SessionManager, getAgentDir } = await import("@earendil-works/pi-coding-agent");
     const agentDir = getAgentDir();
 

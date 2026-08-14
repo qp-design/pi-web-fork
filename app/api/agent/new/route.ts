@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     if (thinkingLevel) {
       await session.send({ type: "set_thinking_level", level: thinkingLevel });
     }
-
+    debugger
     const result = await session.send(promptCommand);
 
     return NextResponse.json({ success: true, sessionId: realSessionId, data: result });
