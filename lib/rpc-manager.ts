@@ -1,6 +1,7 @@
 import { createAgentSession, SessionManager } from "@earendil-works/pi-coding-agent";
 import { cacheSessionPath } from "./session-reader";
 import type { AgentSessionLike, ToolInfo } from "./pi-types";
+import { createRagResourceLoader, RAG_TOOL_NAMES } from "./rag";
 
 // ============================================================================
 // Types
@@ -282,8 +283,6 @@ export async function startRpcSession(
   cwd: string,
   toolNames?: string[]
 ): Promise<{ session: AgentSessionWrapper; realSessionId: string }> {
-  console.log(1222, sessionFile);
-  debugger
   const registry = getRegistry();
   const locks = getLocks();
 
@@ -294,9 +293,13 @@ export async function startRpcSession(
   if (inflight) return inflight;
 
   const starting = (async () => {
-    debugger
     const { SessionManager, getAgentDir } = await import("@earendil-works/pi-coding-agent");
     const agentDir = getAgentDir();
+
+    // Load default resources (extensions/skills/prompts/themes) plus the RAG
+    // extension. createAgentSession skips reload() when a loader is provided,
+    // so createRagResourceLoader reloads internally before returning.
+    const resourceLoader = await createRagResourceLoader(cwd, agentDir);
 
     const sessionManager = sessionFile
       ? SessionManager.open(sessionFile, undefined)
@@ -305,22 +308,24 @@ export async function startRpcSession(
     // Determine which tools to pass based on requested toolNames.
     // Since v0.68.0, createAgentSession expects string[] tool names instead of Tool[] instances.
     // Pass all built-in coding tool names by default; for "all off", pass empty array.
+    // RAG tools are always allowed so the knowledge base stays usable regardless of the coding-tool preset.
     const allCodingToolNames = ["read", "bash", "edit", "write", "grep", "find", "ls"];
     let toolsOption: string[] | undefined;
     if (toolNames !== undefined) {
-      toolsOption = toolNames.length === 0 ? [] : allCodingToolNames;
+      toolsOption = toolNames.length === 0 ? [] : [...allCodingToolNames, ...RAG_TOOL_NAMES];
     }
 
     const { session: inner } = await createAgentSession({
       cwd,
       agentDir,
       sessionManager,
+      resourceLoader,
       ...(toolsOption !== undefined ? { tools: toolsOption } : {}),
     });
 
     // If specific tool names were requested (non-empty), narrow active tools now
     if (toolNames && toolNames.length > 0) {
-      inner.setActiveToolsByName(toolNames);
+      inner.setActiveToolsByName([...toolNames, ...RAG_TOOL_NAMES]);
     }
 
     // When all tools are disabled, clear the system prompt entirely.
