@@ -47,7 +47,7 @@ export interface RagConfig {
 
 const DEFAULTS: RagConfig = {
   enabled: true,
-  docsDir: "doc",
+  docsDir: "docs",
   topK: 5,
   chunkChars: 1024,
   embedding: {

@@ -4,6 +4,7 @@
 /node_modules
 /.pnp
 /docs
+/do
 .pnp.*
 .yarn/*
 !.yarn/patches
@@ -20,6 +21,9 @@
 
 # production
 /build
+
+# rag knowledge base (generated local SQLite state)
+/.pi/
 
 # misc
 .DS_Store

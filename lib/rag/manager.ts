@@ -30,7 +30,11 @@ export interface IngestSummary {
  */
 const contextCache = new Map<string, Promise<RagContext | null>>();
 
-async function importFiles(ctx: RagContext, documents: SourceDocument[]): Promise<IngestSummary> {
+async function importFiles(
+  ctx: RagContext,
+  documents: SourceDocument[],
+  opts?: { prune?: boolean }
+): Promise<IngestSummary> {
   const current = new Map<string, { mtimeMs: number; size: number }>();
   for (const d of documents) {
     current.set(d.source, { mtimeMs: d.mtimeMs, size: d.size });
@@ -65,12 +69,16 @@ async function importFiles(ctx: RagContext, documents: SourceDocument[]): Promis
     imported += chunks.length;
   }
 
-  // Remove chunks for sources that no longer exist on disk.
+  // Remove chunks for sources that no longer exist on disk. Only valid for a
+  // full-directory sync (the complete source set): a targeted ingest of a single
+  // file or subdirectory must not prune unrelated sources.
   let removed = 0;
-  for (const stored of ctx.store.listStoredSources()) {
-    if (!current.has(stored)) {
-      removed += 1;
-      ctx.store.deleteChunksBySource(stored);
+  if (opts?.prune) {
+    for (const stored of ctx.store.listStoredSources()) {
+      if (!current.has(stored)) {
+        removed += 1;
+        ctx.store.deleteChunksBySource(stored);
+      }
     }
   }
 
@@ -115,7 +123,7 @@ export class RagManager {
 
     const documents = await source.load();
     if (documents === null) return;
-    await importFiles(ctx, documents);
+    await importFiles(ctx, documents, { prune: true });
   }
 
   private signatureMatches(store: RagStoreLike, snap: Map<string, { mtimeMs: number; size: number }>): boolean {
@@ -128,10 +136,21 @@ export class RagManager {
     return true;
   }
 
-  async search(cwd: string, agentDir: string, query: string, topK = 5): Promise<SearchResult[]> {
+  /**
+   * Ensure the context exists AND run an incremental sync of the configured docs
+   * dir. Cheap (metadata-only) when nothing changed. Called at agent start and
+   * before search so newly added/removed docs are picked up automatically.
+   */
+  async sync(cwd: string, agentDir: string): Promise<RagContext | null> {
     const ctx = await this.ensureContext(cwd, agentDir);
-    if (!ctx) return [];
+    if (!ctx) return null;
     await this.ingestSource(ctx, cwd);
+    return ctx;
+  }
+
+  async search(cwd: string, agentDir: string, query: string, topK = 5): Promise<SearchResult[]> {
+    const ctx = await this.sync(cwd, agentDir);
+    if (!ctx) return [];
     return hybridSearch(ctx.store, ctx.embedFn, query, topK);
   }
 

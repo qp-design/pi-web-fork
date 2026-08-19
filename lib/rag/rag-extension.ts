@@ -73,7 +73,7 @@ export function createRagExtensionFactory(agentDir: string): ExtensionFactory {
     });
 
     pi.on("before_agent_start", async (event, ctx) => {
-      const ragCtx = await ragManager.ensureContext(ctx.cwd, agentDir);
+      const ragCtx = await ragManager.sync(ctx.cwd, agentDir);
       if (!ragCtx) return undefined;
       const count = ragCtx.store.getChunkCount();
       if (count === 0) return undefined;
