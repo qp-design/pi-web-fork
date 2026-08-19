@@ -83,7 +83,7 @@ export function cosineSimilarity(a: number[], b: number[]): number {
 }
 
 export function resolveEmbedFn(cfg: RagEmbeddingConfig): EmbeddingFn | null {
-  const apiKey = "sk-ws-H.EPDYPDY.2oTM.MEUCIAlb2T4Wp4XqOr4ZTsUc8AOpWKodBkYY0aU1GrhNFNtUAiEA7xeYznWEhukmgG8IYB__tS3YRGoP46MWvf2Kc";
+  const apiKey = "sk-ws-H.EPDYPDY.2oTM.MEUCIAlb2T4Wp4XqOr4ZTsUc8AOpWKodBkYY0aU1GrhNFNtUAiEA7xeYznWEhukmgG8IYB__tS3YRGoP46MWvf2KcqQa-Jw";
   if (!apiKey) return null;
   return createEmbeddingCache(createDashScopeEmbedder(apiKey, cfg.model, cfg.dimensions));
 }
