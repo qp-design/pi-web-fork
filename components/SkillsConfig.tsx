@@ -23,9 +23,9 @@ function shortenPath(p: string): string {
 function sourceLabel(skill: Skill): string {
   const src = skill.sourceInfo?.source;
   const scope = skill.sourceInfo?.scope;
-  if (scope === "user" || src === "user") return "global";
-  if (scope === "project" || src === "project") return "project";
-  return "path";
+  if (scope === "user" || src === "user") return "全局";
+  if (scope === "project" || src === "project") return "项目";
+  return "路径";
 }
 
 function Toggle({
@@ -43,8 +43,8 @@ function Toggle({
       disabled={loading}
       title={
         enabled
-          ? "Visible in model prompt — click to disable"
-          : "Hidden from model prompt — click to enable"
+          ? "在模型提示中可见 — 点击禁用"
+          : "在模型提示中隐藏 — 点击启用"
       }
       style={{
         flexShrink: 0,
@@ -220,7 +220,7 @@ function AddSkillPanel({
         return;
       }
       setResults(d.results ?? []);
-      if ((d.results ?? []).length === 0) setSearchError("No skills found");
+      if ((d.results ?? []).length === 0) setSearchError("未找到技能");
     } catch (e) {
       setSearchError(String(e));
     } finally {
@@ -283,7 +283,7 @@ function AddSkillPanel({
             onKeyDown={(e) => {
               if (e.key === "Enter") search(query);
             }}
-            placeholder="e.g. react, testing, deploy"
+            placeholder="例如 react、testing、deploy"
             style={{
               flex: 1,
               padding: "7px 10px",
@@ -310,7 +310,7 @@ function AddSkillPanel({
               flexShrink: 0,
             }}
           >
-            {searching ? "Searching…" : "Search"}
+            {searching ? "搜索中…" : "搜索"}
           </button>
         </div>
 
@@ -474,10 +474,10 @@ function AddSkillPanel({
                   }}
                 >
                   {isInstalled
-                    ? "✓ Installed"
+                    ? "✓ 已安装"
                     : isInstalling
-                      ? "Installing…"
-                      : "Install"}
+                      ? "安装中…"
+                      : "安装"}
                 </button>
               </div>
             );
@@ -624,7 +624,7 @@ export function SkillsConfig({
             <span
               style={{ fontSize: 15, fontWeight: 700, color: "var(--text)" }}
             >
-              Skills
+              技能
             </span>
             <code
               style={{
@@ -698,12 +698,12 @@ export function SkillsConfig({
                     color: "var(--text-dim)",
                   }}
                 >
-                  No skills found
+                  未找到技能
                 </div>
               ) : (
                 (() => {
                   const groups: { label: string; skills: typeof skills }[] = [];
-                  for (const grpLabel of ["project", "global", "path"]) {
+                  for (const grpLabel of ["项目", "全局", "路径"]) {
                     const grpSkills = skills.filter(
                       (s) => sourceLabel(s) === grpLabel,
                     );

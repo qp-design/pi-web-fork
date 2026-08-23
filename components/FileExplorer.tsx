@@ -126,7 +126,7 @@ function TreeNode({
         )}
         {onAtMention && hovered && (
           <button onClick={(e) => { e.stopPropagation(); onAtMention!(getRelativeFilePath(node.fullPath, cwd)); }}
-            title="Insert path into chat" style={{
+            title="插入路径到对话" style={{
               position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)",
               display: "flex", alignItems: "center", justifyContent: "center", gap: 4,
               padding: "0 8px", height: 20, background: "var(--bg-panel)",
@@ -136,7 +136,7 @@ function TreeNode({
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="4" /><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" />
             </svg>
-            mention
+            提及
           </button>
         )}
       </div>
@@ -149,7 +149,7 @@ function TreeNode({
               expandedPaths={expandedPaths} onToggleExpanded={onToggleExpanded} refreshKey={refreshKey} />
           ))}
           {children.length === 0 && loaded && (
-            <div style={{ paddingLeft: 8 + (depth + 1) * 14, fontSize: 11, color: "var(--text-dim)", height: 22, display: "flex", alignItems: "center" }}>empty</div>
+            <div style={{ paddingLeft: 8 + (depth + 1) * 14, fontSize: 11, color: "var(--text-dim)", height: 22, display: "flex", alignItems: "center" }}>空</div>
           )}
         </div>
       )}
@@ -199,7 +199,7 @@ export function FileExplorer({ cwd, onOpenFile, refreshKey, onAtMention }: Props
 
       {/* Loading */}
       {loading && (
-        <div style={{ padding: "8px 12px", fontSize: 11, color: "var(--text-dim)" }}>Loading files...</div>
+        <div style={{ padding: "8px 12px", fontSize: 11, color: "var(--text-dim)" }}>正在加载文件...</div>
       )}
 
       {/* File tree */}
@@ -212,7 +212,7 @@ export function FileExplorer({ cwd, onOpenFile, refreshKey, onAtMention }: Props
               onToggleExpanded={handleToggleExpanded} refreshKey={refreshKey} />
           ))}
           {roots.length === 0 && (
-            <div style={{ padding: "8px 12px", fontSize: 11, color: "var(--text-dim)" }}>No files found</div>
+            <div style={{ padding: "8px 12px", fontSize: 11, color: "var(--text-dim)" }}>未找到文件</div>
           )}
         </div>
       )}

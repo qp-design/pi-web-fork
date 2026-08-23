@@ -245,7 +245,7 @@ export function AppShell() {
       <div style={{ padding: "8px", flexShrink: 0, display: "flex", justifyContent: "space-between", gap: 4 }}>
         {([
           {
-            label: "Models",
+            label: "模型",
             onClick: () => setModelsConfigOpen(true),
             disabled: false,
             icon: (
@@ -259,7 +259,7 @@ export function AppShell() {
             ),
           },
           {
-            label: "Skills",
+            label: "技能",
             onClick: () => setSkillsConfigOpen(true),
             disabled: !activeCwd && !selectedSession?.cwd && !newSessionCwd,
             icon: (
@@ -333,7 +333,7 @@ export function AppShell() {
         <div ref={topBarRef} style={{ display: "flex", alignItems: "center", flexShrink: 0, borderBottom: "1px solid var(--border)", height: 36, background: "var(--bg-panel)" }}>
           <button
             onClick={() => setSidebarOpen((v) => !v)}
-            title={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+            title={sidebarOpen ? "隐藏侧栏" : "显示侧栏"}
             style={{
               display: "flex", alignItems: "center", justifyContent: "center",
               width: 36, height: 36, padding: 0,
@@ -384,45 +384,45 @@ export function AppShell() {
               </svg>
             )}
           </button>
-          {showChat && (
-            <div style={{ display: "flex", alignItems: "stretch", height: "100%" }}>
-              <BranchNavigator
-                tree={branchTree}
-                activeLeafId={branchActiveLeafId}
-                onLeafChange={handleBranchLeafChange}
-                inline
-                containerRef={topBarRef}
-                open={activeTopPanel === "branches"}
-                onToggle={() => toggleTopPanel("branches")}
-                hasSession
-              />
-              <button
-                ref={systemBtnRef}
-                onClick={() => toggleTopPanel("system")}
-                style={{
-                  display: "flex", alignItems: "center", gap: 6,
-                  height: "100%", padding: "0 12px",
-                  background: activeTopPanel === "system" ? "var(--bg-selected)" : "none",
-                  border: "none",
-                  borderTop: activeTopPanel === "system" ? "2px solid var(--accent)" : "2px solid transparent",
-                  borderRight: "1px solid var(--border)",
-                  cursor: "pointer",
-                  color: activeTopPanel === "system" ? "var(--text)" : "var(--text-muted)",
-                  fontSize: 11, whiteSpace: "nowrap", transition: "color 0.1s, background 0.1s",
-                }}
-                onMouseEnter={(e) => { e.currentTarget.style.color = "var(--text)"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.color = activeTopPanel === "system" ? "var(--text)" : "var(--text-muted)"; }}
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: systemPrompt ? "var(--accent)" : "var(--text-dim)", flexShrink: 0 }}>
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                  <polyline points="14 2 14 8 20 8" />
-                  <line x1="8" y1="13" x2="16" y2="13" />
-                  <line x1="8" y1="17" x2="13" y2="17" />
-                </svg>
-                <span>System</span>
-              </button>
-            </div>
-          )}
+          {/*{showChat && (*/}
+          {/*  <div style={{ display: "flex", alignItems: "stretch", height: "100%" }}>*/}
+          {/*    <BranchNavigator*/}
+          {/*      tree={branchTree}*/}
+          {/*      activeLeafId={branchActiveLeafId}*/}
+          {/*      onLeafChange={handleBranchLeafChange}*/}
+          {/*      inline*/}
+          {/*      containerRef={topBarRef}*/}
+          {/*      open={activeTopPanel === "branches"}*/}
+          {/*      onToggle={() => toggleTopPanel("branches")}*/}
+          {/*      hasSession*/}
+          {/*    />*/}
+          {/*    <button*/}
+          {/*      ref={systemBtnRef}*/}
+          {/*      onClick={() => toggleTopPanel("system")}*/}
+          {/*      style={{*/}
+          {/*        display: "flex", alignItems: "center", gap: 6,*/}
+          {/*        height: "100%", padding: "0 12px",*/}
+          {/*        background: activeTopPanel === "system" ? "var(--bg-selected)" : "none",*/}
+          {/*        border: "none",*/}
+          {/*        borderTop: activeTopPanel === "system" ? "2px solid var(--accent)" : "2px solid transparent",*/}
+          {/*        borderRight: "1px solid var(--border)",*/}
+          {/*        cursor: "pointer",*/}
+          {/*        color: activeTopPanel === "system" ? "var(--text)" : "var(--text-muted)",*/}
+          {/*        fontSize: 11, whiteSpace: "nowrap", transition: "color 0.1s, background 0.1s",*/}
+          {/*      }}*/}
+          {/*      onMouseEnter={(e) => { e.currentTarget.style.color = "var(--text)"; }}*/}
+          {/*      onMouseLeave={(e) => { e.currentTarget.style.color = activeTopPanel === "system" ? "var(--text)" : "var(--text-muted)"; }}*/}
+          {/*    >*/}
+          {/*      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: systemPrompt ? "var(--accent)" : "var(--text-dim)", flexShrink: 0 }}>*/}
+          {/*        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />*/}
+          {/*        <polyline points="14 2 14 8 20 8" />*/}
+          {/*        <line x1="8" y1="13" x2="16" y2="13" />*/}
+          {/*        <line x1="8" y1="17" x2="13" y2="17" />*/}
+          {/*      </svg>*/}
+          {/*      <span>System</span>*/}
+          {/*    </button>*/}
+          {/*  </div>*/}
+          {/*)}*/}
           {/* Session stats — right-aligned in top bar */}
           {showChat && (sessionStats || contextUsage) && (() => {
             const t = sessionStats?.tokens;
@@ -536,11 +536,11 @@ export function AppShell() {
                     </div>
                   ) : systemPrompt === "" ? (
                     <div style={{ padding: "10px 16px", fontSize: 12, color: "var(--text-muted)", fontStyle: "italic" }}>
-                      System prompt is empty (tools are disabled)
+                      系统提示为空（工具已禁用）
                     </div>
                   ) : (
                     <div style={{ padding: "10px 16px", fontSize: 12, color: "var(--text-muted)", fontStyle: "italic" }}>
-                      Send a message to load the system prompt
+                      发送消息以加载系统提示
                     </div>
                   )}
                 </div>
@@ -570,7 +570,7 @@ export function AppShell() {
           ) : showPlaceholder ? (
             activeCwd ? (
               <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)", fontSize: 15 }}>
-                Select a session from the sidebar
+                从侧栏选择一个会话
               </div>
             ) : (
               <div style={{ position: "absolute", top: 12, left: 12, display: "flex", alignItems: "flex-start", gap: 8, userSelect: "none", pointerEvents: "none" }}>
@@ -578,10 +578,10 @@ export function AppShell() {
                   <line x1="20" y1="12" x2="4" y2="12" /><polyline points="10 6 4 12 10 18" />
                 </svg>
                 <div>
-                  <div style={{ fontSize: 18, fontWeight: 600, color: "var(--text)", marginBottom: 8 }}>Get Started</div>
+                  <div style={{ fontSize: 18, fontWeight: 600, color: "var(--text)", marginBottom: 8 }}>开始使用</div>
                   <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.8 }}>
-                    <span style={{ color: "var(--text-dim)", marginRight: 6 }}>1.</span>Select a project directory from the sidebar<br />
-                    <span style={{ color: "var(--text-dim)", marginRight: 6 }}>2.</span>Add models via the <strong style={{ color: "var(--text)" }}>Models</strong> button at the bottom
+                    <span style={{ color: "var(--text-dim)", marginRight: 6 }}>1.</span>从侧栏选择一个项目目录<br />
+                    <span style={{ color: "var(--text-dim)", marginRight: 6 }}>2.</span>通过底部的 <strong style={{ color: "var(--text)" }}>模型</strong> 按钮添加模型
                   </div>
                 </div>
               </div>
