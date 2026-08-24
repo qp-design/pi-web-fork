@@ -763,7 +763,7 @@ function PairedResult({ text, isEmpty, isError }: {
           opacity: isEmpty ? 0.6 : 1,
         }}
       >
-        {isEmpty ? "(no output)" : text}
+        {isEmpty ? "（无输出）" : text}
       </pre>
     </div>
   );
@@ -849,7 +849,7 @@ function CodeBlock({ code, lang }: { code: string; lang: string }) {
             fontSize: 11,
           }}
         >
-          {copied ? "copied" : "copy"}
+          {copied ? "已复制" : "复制"}
         </button>
       </div>
       <SyntaxHighlighter

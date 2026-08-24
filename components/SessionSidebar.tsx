@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import {useEffect, useState, useCallback, useRef, useMemo} from "react";
+import { useSearchParams } from "next/navigation";
 import type { SessionInfo } from "@/lib/types";
 import { FileExplorer } from "./FileExplorer";
 import {isEmpty} from "es-toolkit/compat";
@@ -203,6 +204,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
   const [error, setError] = useState<string | null>(null);
   const [selectedCwd, setSelectedCwd] = useState<string | null>(null);
   const [homeDir, setHomeDir] = useState<string>("");
+  const [origin, setOrigin] = useState<string>("");
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [customPathOpen, setCustomPathOpen] = useState(false);
   const [customPathValue, setCustomPathValue] = useState("");
@@ -215,6 +217,12 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
   const sessionRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const explorerRefreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const searchParams = useSearchParams();
+  const cwdParam = useMemo(() => {
+    // 从 URL 参数中读取 CWD 值作为文件夹名称
+    return searchParams.get("CWD") || searchParams.get("cwd") || "";
+  }, []);
+
   const loadSessions = useCallback(async (showLoading = false) => {
     try {
       if (showLoading) setLoading(true);
@@ -222,12 +230,14 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json() as { sessions: SessionInfo[] };
 
-      const params = new URLSearchParams(window.location.search);
-      const cwdParam = params.get("CWD") || params.get("cwd") || "";
-      console.log('params=>', params, cwdParam);
+      if(!cwdParam) {
+        setAllSessions([]);
+        return;
+      }
       const list = data.sessions.filter((e) => e.cwd.includes(cwdParam));
       if(isEmpty(list)) {
-        handleDefaultCwd();
+        setAllSessions([]);
+        // handleDefaultCwd();
         return;
       }
 
@@ -260,6 +270,10 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
     fetch("/api/home").then((r) => r.json()).then((d: { home?: string }) => {
       if (d.home) setHomeDir(d.home);
     }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
   }, []);
 
   const restoredRef = useRef(false);
@@ -301,10 +315,6 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
 
   const handleDefaultCwd = useCallback(async () => {
     try {
-      // 从 URL 参数中读取 CWD 值作为文件夹名称
-      const params = new URLSearchParams(window.location.search);
-      const cwdParam = params.get("CWD") || params.get("cwd") || "";
-
       const res = await fetch("/api/default-cwd", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -363,89 +373,90 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
           <PiAgentTitle />
-          <div style={{ display: "flex", gap: 6 }}>
-            <button
-              onClick={handleNewSession}
-              disabled={!selectedCwd}
-              style={{
-                display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
-                background: "var(--bg-hover)",
-                border: "1px solid var(--border)",
-                color: selectedCwd ? "var(--text-muted)" : "var(--text-dim)",
-                cursor: selectedCwd ? "pointer" : "not-allowed",
-                height: 32,
-                paddingLeft: 10,
-                paddingRight: 12,
-                borderRadius: 7,
-                fontSize: 12,
-                fontWeight: 500,
-                letterSpacing: "-0.01em",
-                flexShrink: 0,
-                transition: "background 0.12s, color 0.12s, border-color 0.12s",
-              }}
-              title={selectedCwd ? `在 ${selectedCwd} 中新建会话` : "请先选择项目"}
-              onMouseEnter={(e) => {
-                if (!selectedCwd) return;
-                e.currentTarget.style.background = "var(--bg-selected)";
-                e.currentTarget.style.color = "var(--accent)";
-                e.currentTarget.style.borderColor = "rgba(37,99,235,0.35)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = "var(--bg-hover)";
-                e.currentTarget.style.color = selectedCwd ? "var(--text-muted)" : "var(--text-dim)";
-                e.currentTarget.style.borderColor = "var(--border)";
-              }}
-            >
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-                <line x1="6" y1="1" x2="6" y2="11" />
-                <line x1="1" y1="6" x2="11" y2="6" />
+          <button
+            onClick={() => loadSessions(false)}
+            style={{
+              display: "flex", alignItems: "center", justifyContent: "center",
+              background: sessionRefreshDone ? "rgba(74,222,128,0.18)" : "var(--bg-hover)",
+              border: `1px solid ${sessionRefreshDone ? "rgba(74,222,128,0.4)" : "var(--border)"}`,
+              color: sessionRefreshDone ? "#4ade80" : "var(--text-muted)",
+              cursor: "pointer",
+              width: 32, height: 32,
+              borderRadius: 7,
+              padding: 0,
+              flexShrink: 0,
+              transition: "background 0.3s, color 0.3s, border-color 0.3s",
+            }}
+            onMouseEnter={(e) => {
+              if (sessionRefreshDone) return;
+              e.currentTarget.style.background = "var(--bg-selected)";
+              e.currentTarget.style.color = "var(--accent)";
+              e.currentTarget.style.borderColor = "rgba(37,99,235,0.35)";
+            }}
+            onMouseLeave={(e) => {
+              if (sessionRefreshDone) return;
+              e.currentTarget.style.background = "var(--bg-hover)";
+              e.currentTarget.style.color = "var(--text-muted)";
+              e.currentTarget.style.borderColor = "var(--border)";
+            }}
+            title="刷新"
+          >
+            {sessionRefreshDone ? (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4ade80" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="20 6 9 17 4 12" />
               </svg>
-              新增会话
-            </button>
-            <button
-              onClick={() => loadSessions(false)}
-              style={{
-                display: "flex", alignItems: "center", justifyContent: "center",
-                background: sessionRefreshDone ? "rgba(74,222,128,0.18)" : "var(--bg-hover)",
-                border: `1px solid ${sessionRefreshDone ? "rgba(74,222,128,0.4)" : "var(--border)"}`,
-                color: sessionRefreshDone ? "#4ade80" : "var(--text-muted)",
-                cursor: "pointer",
-                width: 32, height: 32,
-                borderRadius: 7,
-                padding: 0,
-                flexShrink: 0,
-                transition: "background 0.3s, color 0.3s, border-color 0.3s",
-              }}
-              onMouseEnter={(e) => {
-                if (sessionRefreshDone) return;
-                e.currentTarget.style.background = "var(--bg-selected)";
-                e.currentTarget.style.color = "var(--accent)";
-                e.currentTarget.style.borderColor = "rgba(37,99,235,0.35)";
-              }}
-              onMouseLeave={(e) => {
-                if (sessionRefreshDone) return;
-                e.currentTarget.style.background = "var(--bg-hover)";
-                e.currentTarget.style.color = "var(--text-muted)";
-                e.currentTarget.style.borderColor = "var(--border)";
-              }}
-              title="刷新"
-            >
-              {sessionRefreshDone ? (
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4ade80" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              ) : (
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
-                  <path d="M3 3v5h5" />
-                </svg>
-              )}
-            </button>
-          </div>
+            ) : (
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+            )}
+          </button>
         </div>
 
+        <button
+          onClick={handleNewSession}
+          disabled={!selectedCwd}
+          style={{
+            width: "100%",
+            display: "flex", alignItems: "center", justifyContent: "center", gap: 5,
+            background: selectedCwd ? "var(--accent)" : "var(--bg-hover)",
+            border: `1px solid ${selectedCwd ? "var(--accent)" : "var(--border)"}`,
+            color: selectedCwd ? "#fff" : "var(--text-dim)",
+            cursor: selectedCwd ? "pointer" : "not-allowed",
+            height: 32,
+            paddingLeft: 10,
+            paddingRight: 12,
+            borderRadius: 7,
+            fontSize: 12,
+            fontWeight: 500,
+            letterSpacing: "-0.01em",
+            flexShrink: 0,
+            marginBottom: 10,
+            transition: "background 0.12s, color 0.12s, border-color 0.12s",
+          }}
+          title={selectedCwd ? `在 ${selectedCwd} 中新建会话` : "请先选择项目"}
+          onMouseEnter={(e) => {
+            if (!selectedCwd) return;
+            e.currentTarget.style.background = "var(--accent-hover)";
+            e.currentTarget.style.color = "#fff";
+            e.currentTarget.style.borderColor = "var(--accent-hover)";
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.background = selectedCwd ? "var(--accent)" : "var(--bg-hover)";
+            e.currentTarget.style.color = selectedCwd ? "#fff" : "var(--text-dim)";
+            e.currentTarget.style.borderColor = selectedCwd ? "var(--accent)" : "var(--border)";
+          }}
+        >
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <line x1="6" y1="1" x2="6" y2="11" />
+            <line x1="1" y1="6" x2="11" y2="6" />
+          </svg>
+          新对话
+        </button>
+
         {/* CWD picker */}
-        <div ref={dropdownRef} style={{ position: "relative" }}>
+        { selectedCwd && <div ref={dropdownRef} style={{ position: "relative" }}>
           <button
             onClick={() => setDropdownOpen((v) => !v)}
             style={{
@@ -651,40 +662,93 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
           {/*    )}*/}
           {/*  </div>*/}
           {/*)}*/}
-        </div>
+        </div>}
       </div>
 
       {/* Session list */}
       <div style={{ flex: explorerOpen && (selectedCwdProp || selectedCwd) ? "1 1 0" : "1 1 auto", overflowY: "auto", padding: "0", minHeight: 80 }}>
-        {loading && (
-          <div style={{ padding: "16px 14px", color: "var(--text-muted)", fontSize: 12 }}>
-            Loading...
-          </div>
-        )}
-        {error && (
-          <div style={{ padding: "12px 14px", color: "#f87171", fontSize: 12 }}>
-            {error}
-          </div>
-        )}
-        {!loading && !error && filteredSessions.length === 0 && (
-          <div style={{ padding: "16px 14px", color: "var(--text-muted)", fontSize: 12 }}>
-            No sessions found
-          </div>
-        )}
-        {sessionTree.map((node) => (
-          <SessionTreeItem
-            key={node.session.id}
-            node={node}
-            selectedSessionId={selectedSessionId}
-            onSelectSession={onSelectSession}
-            onRenamed={loadSessions}
-            onSessionDeleted={(id) => {
-              onSessionDeleted?.(id);
-              loadSessions();
+        {!cwdParam ? (
+          <div
+            style={{
+              height: "100%",
+              minHeight: 220,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 12,
+              padding: "24px 18px",
+              textAlign: "center",
             }}
-            depth={0}
-          />
-        ))}
+          >
+            <div
+              style={{
+                width: 44,
+                height: 44,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: 12,
+                background: "var(--bg-subtle)",
+                border: "1px solid var(--border)",
+              }}
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" />
+              </svg>
+            </div>
+            <div style={{ fontSize: 14, fontWeight: 600, color: "var(--text)" }}>当前空间不能为空</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.7 }}>
+              请在地址栏通过 <code style={{ fontFamily: "var(--font-mono)", color: "var(--text)", background: "var(--bg-subtle)", padding: "1px 5px", borderRadius: 4 }}>cwd</code> 参数指定空间
+            </div>
+            <code
+              style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: 11,
+                padding: "6px 10px",
+                borderRadius: 6,
+                background: "var(--bg-subtle)",
+                border: "1px solid var(--border)",
+                color: "var(--text-muted)",
+                wordBreak: "break-all",
+              }}
+            >
+              {origin ? `${origin}/?cwd=空间名` : "?cwd=空间名"}
+            </code>
+          </div>
+        ) : (
+          <>
+            {loading && (
+              <div style={{ padding: "16px 14px", color: "var(--text-muted)", fontSize: 12 }}>
+                Loading...
+              </div>
+            )}
+            {error && (
+              <div style={{ padding: "12px 14px", color: "#f87171", fontSize: 12 }}>
+                {error}
+              </div>
+            )}
+            {!loading && !error && filteredSessions.length === 0 && (
+              <div style={{ padding: "16px 14px", color: "var(--text-muted)", fontSize: 12 }}>
+                No sessions found
+              </div>
+            )}
+            {sessionTree.map((node) => (
+              <SessionTreeItem
+                key={node.session.id}
+                node={node}
+                selectedSessionId={selectedSessionId}
+                onSelectSession={onSelectSession}
+                onRenamed={loadSessions}
+                onSessionDeleted={(id) => {
+                  onSessionDeleted?.(id);
+                  loadSessions();
+                }}
+                depth={0}
+              />
+            ))}
+          </>
+        )}
       </div>
 
       {/* File Explorer section */}
