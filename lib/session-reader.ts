@@ -1,5 +1,7 @@
-import type { SessionEntry, SessionInfo, SessionContext, SessionTreeNode, AssistantMessage } from "./types";
-import type { SessionEntry as PiSessionEntry, SessionInfo as PiSessionInfo } from "@earendil-works/pi-coding-agent";
+import { readdirSync, readFileSync, statSync, existsSync } from "fs";
+import { join } from "path";
+import type { SessionEntry, SessionInfo, SessionContext, SessionTreeNode, AssistantMessage, SessionHeader } from "./types";
+import type { SessionEntry as PiSessionEntry } from "@earendil-works/pi-coding-agent";
 import { normalizeToolCalls } from "./normalize";
 import { getPi } from "./pi";
 
@@ -15,28 +17,130 @@ export async function getSessionsDir(): Promise<string> {
   return `${dir}/sessions`;
 }
 
-export async function listAllSessions(): Promise<SessionInfo[]> {
-  const { SessionManager } = await getPi();
-  const piSessions: PiSessionInfo[] = await SessionManager.listAll();
-  const pathToId = new Map<string, string>();
-  for (const s of piSessions) pathToId.set(s.path, s.id);
+export async function listAllSessions(cwdParam?: string): Promise<SessionInfo[]> {
+  const sessionsDir = await getSessionsDir();
+  if (!existsSync(sessionsDir)) return [];
+
+  // sessions 目录下每个子目录对应一个 cwd，目录名编码为 --<cwd 去掉首 / 且 / 替换为 - 的路径>--
+  // 空间名会原样出现在目录名里（如 ...-pi-cwd-<空间名>--），据此只遍历当前空间的目录。
+  const dirs = readdirSync(sessionsDir, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name)
+    .filter((name) => !cwdParam || name.endsWith("pi-cwd-" + cwdParam + "--"));
 
   const cache = getPathCache();
-  return piSessions.map((s) => {
-    // Populate path cache so resolveSessionPath works without a full scan
-    cache.set(s.id, s.path);
-    return {
-      path: s.path,
-      id: s.id,
-      cwd: s.cwd,
-      name: s.name,
-      created: s.created instanceof Date ? s.created.toISOString() : String(s.created),
-      modified: s.modified instanceof Date ? s.modified.toISOString() : String(s.modified),
-      messageCount: s.messageCount,
-      firstMessage: s.firstMessage || "(no messages)",
-      parentSessionId: s.parentSessionPath ? pathToId.get(s.parentSessionPath) : undefined,
+  const result: (SessionInfo & { parentSessionPath?: string })[] = [];
+  const pathToId = new Map<string, string>();
+
+  for (const dirName of dirs) {
+    let files: string[];
+    try {
+      files = readdirSync(join(sessionsDir, dirName)).filter((f) => f.endsWith(".jsonl"));
+    } catch {
+      continue;
+    }
+    for (const f of files) {
+      const filePath = join(sessionsDir, dirName, f);
+      const info = readSessionInfo(filePath);
+      if (!info) continue;
+      pathToId.set(info.path, info.id);
+      cache.set(info.id, info.path);
+      result.push(info);
+    }
+  }
+
+  // 统一映射 parentSessionId（fork 树结构依赖它）
+  for (const info of result) {
+    if (info.parentSessionPath) {
+      info.parentSessionId = pathToId.get(info.parentSessionPath);
+    }
+    delete info.parentSessionPath;
+  }
+
+  result.sort((a, b) => (b.modified > a.modified ? 1 : -1));
+  return result;
+}
+
+// 精确读取 session 信息（messageCount 精确），带 mtime/size 内存缓存：
+// 首次读取整个文件计数，之后只要文件未变化（mtime + size 一致）就 O(1) 命中缓存。
+interface SessionMetaCacheEntry {
+  mtimeMs: number;
+  size: number;
+  info: SessionInfo & { parentSessionPath?: string };
+}
+declare global {
+  var __piSessionMetaCache: Map<string, SessionMetaCacheEntry> | undefined;
+}
+function getMetaCache(): Map<string, SessionMetaCacheEntry> {
+  if (!globalThis.__piSessionMetaCache) globalThis.__piSessionMetaCache = new Map();
+  return globalThis.__piSessionMetaCache;
+}
+
+function readSessionInfo(filePath: string): (SessionInfo & { parentSessionPath?: string }) | null {
+  try {
+    const stat = statSync(filePath);
+    const cache = getMetaCache();
+    const cached = cache.get(filePath);
+    if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+      return cached.info;
+    }
+
+    const content = readFileSync(filePath, "utf8");
+    const lines = content.split("\n");
+    if (lines.length === 0) return null;
+
+    let header: SessionHeader;
+    try {
+      header = JSON.parse(lines[0]) as SessionHeader;
+    } catch {
+      return null;
+    }
+    if (header.type !== "session") return null;
+
+    let name: string | undefined;
+    let messageCount = 0;
+    let firstMessage = "";
+    for (let i = 1; i < lines.length; i++) {
+      const line = lines[i];
+      if (!line.trim()) continue;
+      let entry: { type?: string; name?: string; message?: { role?: string; content?: unknown } };
+      try {
+        entry = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (entry.type === "session_info") {
+        const n = entry.name?.trim();
+        if (n) name = n;
+      } else if (entry.type === "message") {
+        messageCount++;
+        if (!firstMessage && entry.message?.role === "user") {
+          const c = entry.message.content;
+          if (typeof c === "string") firstMessage = c;
+          else if (Array.isArray(c)) {
+            const t = (c as { type?: string; text?: string }[]).find((b) => b.type === "text");
+            if (t?.text) firstMessage = t.text;
+          }
+        }
+      }
+    }
+
+    const info = {
+      path: filePath,
+      id: header.id,
+      cwd: header.cwd ?? "",
+      name,
+      created: header.timestamp,
+      modified: stat.mtime.toISOString(),
+      messageCount,
+      firstMessage: firstMessage || "(no messages)",
+      parentSessionPath: header.parentSession,
     };
-  });
+    cache.set(filePath, { mtimeMs: stat.mtimeMs, size: stat.size, info });
+    return info;
+  } catch {
+    return null;
+  }
 }
 
 // ============================================================================

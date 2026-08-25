@@ -8,13 +8,10 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const cwdParam = url.searchParams.get("cwd")?.trim();
 
-    const sessions = await listAllSessions();
-    // 空间由 URL 的 cwd 参数标识，映射到 ~/agent-config/pi-cwd-<cwd> 目录
-    const filtered = cwdParam
-      ? sessions.filter((s) => s.cwd.split("/").includes("pi-cwd-" + cwdParam))
-      : sessions;
+    // 按空间预过滤 + 只读 header，避免完整读取所有 session 文件
+    const sessions = await listAllSessions(cwdParam);
 
-    return NextResponse.json({ sessions: filtered });
+    return NextResponse.json({ sessions });
   } catch (error) {
     console.error("[sessions] GET error:", error);
     return NextResponse.json(
