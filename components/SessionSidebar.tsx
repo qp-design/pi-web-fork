@@ -226,14 +226,18 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
   const loadSessions = useCallback(async (showLoading = false) => {
     try {
       if (showLoading) setLoading(true);
+
+      // cwd 为空时不发起请求，直接清空列表
+      if (!cwdParam) {
+        setAllSessions([]);
+        setError(null);
+        return;
+      }
+
       const res = await fetch(`/api/sessions?cwd=${encodeURIComponent(cwdParam)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json() as { sessions: SessionInfo[] };
 
-      if(!cwdParam) {
-        setAllSessions([]);
-        return;
-      }
       // 后端已按当前空间过滤，直接使用返回结果
       const list = data.sessions;
       if(isEmpty(list)) {
