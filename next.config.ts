@@ -10,6 +10,8 @@ try {
 } catch { /* package not found, use default */ }
 
 const nextConfig: NextConfig = {
+  // dev 模式下默认的 React StrictMode 会让 useEffect 双调用，导致弹窗接口重复请求，这里关闭。
+  reactStrictMode: false,
   serverExternalPackages: ["@earendil-works/pi-coding-agent", "@earendil-works/pi-ai"],
   allowedDevOrigins: ['192.168.*.*'],
   env: {

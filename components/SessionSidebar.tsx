@@ -226,7 +226,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
   const loadSessions = useCallback(async (showLoading = false) => {
     try {
       if (showLoading) setLoading(true);
-      const res = await fetch("/api/sessions");
+      const res = await fetch(`/api/sessions?cwd=${encodeURIComponent(cwdParam)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json() as { sessions: SessionInfo[] };
 
@@ -234,10 +234,11 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onNewSessio
         setAllSessions([]);
         return;
       }
-      const list = data.sessions.filter((e) => e.cwd.includes(cwdParam));
+      // 后端已按当前空间过滤，直接使用返回结果
+      const list = data.sessions;
       if(isEmpty(list)) {
         setAllSessions([]);
-        // handleDefaultCwd();
+        handleDefaultCwd();
         return;
       }
 
