@@ -1,0 +1,3 @@
+DOMAIN=https://b2boptb32afded21b24db4b3a9926b14cf81c2.soar.qjclouds.com
+USERNAME=15207212026
+PASSWORD=Admin123

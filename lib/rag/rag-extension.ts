@@ -24,12 +24,13 @@ export function createRagExtensionFactory(agentDir: string): ExtensionFactory {
       name: "rag_search",
       label: "知识库检索",
       description:
-        "检索当前项目知识库中的文档片段（.md/.mdx/.txt）。仅在用户明确询问「这个项目本身」时调用——例如项目的接口/字段定义、业务流程、需求约定、部署方式、历史技术决策。通用编程概念、框架或库的用法、算法原理、闲聊不要调用；不确定是否涉及项目文档时，默认不调用。",
-      promptSnippet: "rag_search(query) — 检索项目知识库文档",
+        "检索知识库中的文档片段。当用户的问题可能涉及知识库里的文档、报告或专题内容时调用，例如询问某个主题、文件、报告的具体内容，或要求「查一下 / 找一下」相关资料。检索结果来自远程知识库、不在本地文件系统；检索到片段后直接基于片段回答，不要再去本地磁盘翻找原始文件。检索无结果时直接基于通用知识回答。",
+      promptSnippet: "rag_search(query) — 检索知识库文档",
       promptGuidelines: [
-        "调用判据：用户的问题必须明确指向「这个项目」（接口、字段、业务规则、需求、部署、历史决策）时才调用 rag_search。",
-        "不要调用的情况：通用编程概念、框架/库用法、算法、通用环境配置、闲聊。能不用检索就完整回答的，直接回答。",
-        "不确定是否涉及项目文档时，默认不调用。",
+        "用户询问某个主题、文档、报告或业务内容，且知识库中可能有相关内容时，调用 rag_search。",
+        "用用户问题中的核心词或完整中文短语作为 query。",
+        "检索到的片段来自远程知识库，这些文档不在本地文件系统里，禁止用 find/grep 等命令去本地磁盘查找原始 PDF 或文件。",
+        "检索到片段后直接基于片段回答；若片段只是标题级别、正文不足，就向用户说明知识库中有哪些相关文档，并询问用户具体需要哪一份/哪一天的内容，不要自行去翻找文件。",
         "检索无结果时，直接基于通用知识回答，不要追问用户澄清检索词。",
       ],
       parameters: Type.Object({
@@ -72,14 +73,8 @@ export function createRagExtensionFactory(agentDir: string): ExtensionFactory {
       },
     });
 
-    pi.on("before_agent_start", async (event, ctx) => {
-      const ragCtx = await ragManager.sync(ctx.cwd, agentDir);
-      if (!ragCtx) return undefined;
-      const count = ragCtx.store.getChunkCount();
-      if (count === 0) return undefined;
-      const sources = ragCtx.store.listStoredSources();
-      const shown = sources.slice(0, 8).join(", ") + (sources.length > 8 ? ` 等 ${sources.length} 个来源` : "");
-      const hint = `\n\n[知识库] 已导入 ${count} 个片段（来源: ${shown}）。仅当用户明确询问本项目文档、接口、业务规则、部署或历史决策时，才调用 rag_search 检索；否则直接回答。`;
+    pi.on("before_agent_start", async (event) => {
+      const hint = `\n\n[知识库] 可通过 rag_search 工具检索知识库中的文档内容。当用户询问文档、报告、主题等相关问题时，优先调用 rag_search 检索。检索结果来自远程知识库，检索到片段后直接基于片段回答，不要到本地文件系统翻找原始文件。`;
       return { systemPrompt: event.systemPrompt + hint } satisfies BeforeAgentStartEventResult;
     });
   };

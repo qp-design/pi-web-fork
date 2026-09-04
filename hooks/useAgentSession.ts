@@ -444,6 +444,11 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         if (selectedModel) setPendingModel(selectedModel);
         const { PRESET_NONE, PRESET_DEFAULT, PRESET_FULL } = await import("@/components/ToolPanel");
         const toolNames = toolPreset === "none" ? PRESET_NONE : toolPreset === "default" ? PRESET_DEFAULT : PRESET_FULL;
+        // Allow a fresh knowledge-base token to be passed in the URL (`?saasToken=`)
+        // and forwarded to the backend, which surfaces it as RAG_SAAS_TOKEN.
+        const urlSaasToken = typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("saasToken")
+          : null;
         const res = await fetch("/api/agent/new", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -456,6 +461,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
             ...(piFiles?.length ? { files: piFiles } : {}),
             ...(selectedModel ? { provider: selectedModel.provider, modelId: selectedModel.modelId } : {}),
             ...(thinkingLevel !== "auto" ? { thinkingLevel } : {}),
+            ...(urlSaasToken ? { saasToken: urlSaasToken } : {}),
           }),
         });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);

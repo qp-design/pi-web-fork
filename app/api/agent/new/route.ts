@@ -7,8 +7,8 @@ import { startRpcSession } from "@/lib/rpc-manager";
 // Returns { sessionId, data } where sessionId is pi's real session id.
 export async function POST(req: Request) {
   try {
-    const body = await req.json() as { cwd?: string; [key: string]: unknown };
-    const { cwd, ...command } = body;
+    const body = await req.json() as { cwd?: string; saasToken?: string; [key: string]: unknown };
+    const { cwd, saasToken, ...command } = body;
 
     if (!cwd || typeof cwd !== "string") {
       return NextResponse.json({ error: "cwd is required" }, { status: 400 });
@@ -16,6 +16,12 @@ export async function POST(req: Request) {
     if (!existsSync(cwd)) {
       return NextResponse.json({ error: `Directory does not exist: ${cwd}` }, { status: 400 });
     }
+
+    // Inject a fresh knowledge-base token passed via URL parameter (`?saasToken=`).
+    // The RAG config reads it as RAG_SAAS_TOKEN at search time, at higher
+    // precedence than the token in AGENTS.md — so a rotating token can be
+    // supplied per-request without editing any file on disk.
+    if (saasToken) process.env.RAG_SAAS_TOKEN = saasToken;
 
     // Use a one-time key so startRpcSession's lock doesn't conflict with real session ids
     const { provider, modelId, toolNames, thinkingLevel, ...promptCommand } = command as { provider?: string; modelId?: string; toolNames?: string[]; thinkingLevel?: string; [key: string]: unknown };

@@ -81,6 +81,8 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   const [thinkingDropdownOpen, setThinkingDropdownOpen] = useState(false);
   const [attachedImages, setAttachedImages] = useState<AttachedImage[]>([]);
   const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
+  const [isListening, setIsListening] = useState(false);
+  const [speechSupported, setSpeechSupported] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -89,6 +91,10 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
   const thinkingDropdownRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const fileDocInputRef = useRef<HTMLInputElement>(null);
+  const recognitionRef = useRef<any>(null);
+  const voiceBaseRef = useRef("");   // 语音开始时的输入框内容
+  const voiceTextRef = useRef("");   // 语音累积的 final 文本
+  const silenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useImperativeHandle(ref, () => ({
     insertIfEmpty(text: string) {
@@ -245,7 +251,22 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     setAttachedFiles([]);
   }, []);
 
+  // 停止语音识别（文字已实时写入输入框，这里只负责收尾）
+  const stopListening = useCallback(() => {
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+    const rec = recognitionRef.current;
+    recognitionRef.current = null;
+    if (rec) {
+      try { rec.stop(); } catch { /* 忽略：可能已停止 */ }
+    }
+    setIsListening(false);
+  }, []);
+
   const handleSend = useCallback(() => {
+    if (recognitionRef.current) stopListening(); // 发送前先结束语音
     const msg = value.trim();
     if (!msg && !attachedImages.length && !attachedFiles.length) return;
     if (isStreaming) return;
@@ -256,7 +277,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
-  }, [value, attachedImages, attachedFiles, isStreaming, onSend, clearImages, clearFiles]);
+  }, [value, attachedImages, attachedFiles, isStreaming, onSend, clearImages, clearFiles, stopListening]);
 
   const sendQueued = useCallback((mode: "steer" | "followup") => {
     const msg = value.trim();
@@ -302,6 +323,87 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
     const files = imageItems.map((item) => item.getAsFile()).filter((f): f is File => f !== null);
     processImageFiles(files);
   }, [processImageFiles]);
+
+  // ── 语音输入（Web Speech API，免费，Chrome/Edge 支持；文字实时进框，停嘴 1.2 秒停止）──
+  const syncVoiceText = useCallback((voiceText: string) => {
+    const base = voiceBaseRef.current;
+    const sep = base && !base.endsWith(" ") ? " " : "";
+    setValue(base + sep + voiceText);
+    requestAnimationFrame(() => {
+      const ta = textareaRef.current;
+      if (ta) {
+        ta.style.height = "auto";
+        ta.style.height = `${Math.min(ta.scrollHeight, 200)}px`;
+      }
+    });
+  }, []);
+
+  const toggleListening = useCallback(() => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) return;
+
+    // 已在聆听 → 手动结束（文字已实时在输入框，无需搬运）
+    if (recognitionRef.current) {
+      stopListening();
+      return;
+    }
+
+    const rec = new SR();
+    rec.lang = "zh-CN";
+    rec.continuous = true;      // 持续识别，可说多句
+    rec.interimResults = true;  // 实时返回 interim，文字边听边进框
+
+    // 停止策略：每次识别到新结果（interim/final）就重置计时器；
+    // 停嘴 1.2 秒无新结果才停止，避免句中停顿被 Chrome 误判为结束
+    const resetStopTimer = () => {
+      if (silenceTimerRef.current) clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = setTimeout(() => stopListening(), 1200);
+    };
+
+    rec.onresult = (e: any) => {
+      let newFinal = "";
+      let newInterim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        if (r.isFinal) newFinal += r[0].transcript;
+        else newInterim += r[0].transcript;
+      }
+      if (newFinal) voiceTextRef.current += newFinal;
+      syncVoiceText(voiceTextRef.current + newInterim);
+      resetStopTimer();
+    };
+
+    rec.onerror = () => {
+      stopListening();
+    };
+    rec.onend = () => {
+      // 浏览器主动结束（如长时间静默超时）时收尾
+      if (recognitionRef.current === rec) {
+        stopListening();
+      }
+    };
+
+    voiceBaseRef.current = value;
+    voiceTextRef.current = "";
+    recognitionRef.current = rec;
+    setIsListening(true);
+    try {
+      rec.start();
+      textareaRef.current?.focus(); // 聚焦输入框，让红色光标可见
+    } catch {
+      recognitionRef.current = null;
+      setIsListening(false);
+    }
+  }, [stopListening, syncVoiceText, value]);
+
+  // 检测浏览器是否支持语音识别，卸载时清理
+  useEffect(() => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    setSpeechSupported(!!SR);
+    return () => {
+      recognitionRef.current?.abort?.();
+    };
+  }, []);
 
 
 
@@ -511,7 +613,9 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
             onInput={handleInput}
             onPaste={handlePaste}
             placeholder={
-              isStreaming && (onSteer || onFollowUp)
+              isListening
+                ? "🎤 聆听中…"
+                : isStreaming && (onSteer || onFollowUp)
                 ? "Steer 立即注入 / Follow-up 排队…"
                 : isStreaming ? "Agent 正在运行…"
                 : "消息…"
@@ -524,6 +628,7 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
               outline: "none",
               resize: "none",
               color: "var(--text)",
+              caretColor: isListening ? "#ef4444" : undefined,
               fontSize: 14,
               lineHeight: 1.6,
               fontFamily: "inherit",
@@ -677,6 +782,45 @@ export const ChatInput = forwardRef<ChatInputHandle, Props>(function ChatInput({
                 <polyline points="13 2 13 9 20 9" />
               </svg>
             </button>
+            {speechSupported && (
+              <button
+                onClick={toggleListening}
+                disabled={isStreaming}
+                title={isListening ? "停止语音" : "语音输入（中文）"}
+                style={{
+                  flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center",
+                  width: 32, height: 32, padding: 0,
+                  background: isListening ? "rgba(239,68,68,0.12)" : "none",
+                  border: "none",
+                  borderRadius: 9,
+                  color: isListening ? "#ef4444" : "var(--text-muted)",
+                  cursor: isStreaming ? "not-allowed" : "pointer",
+                  opacity: isStreaming ? 0.5 : 1,
+                  transition: "background 0.12s, color 0.12s",
+                }}
+                onMouseEnter={(e) => {
+                  if (isStreaming) return;
+                  e.currentTarget.style.background = isListening ? "rgba(239,68,68,0.16)" : "var(--bg-hover)";
+                  e.currentTarget.style.color = isListening ? "#ef4444" : "var(--text)";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = isListening ? "rgba(239,68,68,0.12)" : "none";
+                  e.currentTarget.style.color = isListening ? "#ef4444" : "var(--text-muted)";
+                }}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  {isListening ? (
+                    <rect x="9" y="9" width="6" height="6" rx="1" />
+                  ) : (
+                    <>
+                      <rect x="9" y="2" width="6" height="12" rx="3" />
+                      <path d="M5 10v2a7 7 0 0 0 14 0v-2" />
+                      <line x1="12" y1="19" x2="12" y2="22" />
+                    </>
+                  )}
+                </svg>
+              </button>
+            )}
             {/* Model selector — visible always, disabled during streaming */}
             {modelOptions.length > 0 && currentName && onModelChange && (
                 <div ref={dropdownRef} style={{ position: "relative" }}>

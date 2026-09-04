@@ -149,9 +149,9 @@ export class RagManager {
   }
 
   async search(cwd: string, agentDir: string, query: string, topK = 5): Promise<SearchResult[]> {
-    const ctx = await this.sync(cwd, agentDir);
-    if (!ctx) return [];
-    return hybridSearch(ctx.store, ctx.embedFn, query, topK);
+    const config = loadRagConfig(cwd, agentDir);
+    if (!config.enabled) return [];
+    return hybridSearch(config.search, query, topK);
   }
 
   async ingestPath(cwd: string, agentDir: string, path: string): Promise<IngestSummary> {

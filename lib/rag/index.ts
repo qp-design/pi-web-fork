@@ -21,12 +21,12 @@ export async function createRagResourceLoader(cwd: string, agentDir: string): Pr
 export { createRagExtensionFactory, RAG_TOOL_NAMES } from "./rag-extension";
 export { RagManager, ragManager } from "./manager";
 export { loadRagConfig, resolveDocsDir } from "./config";
-export type { RagConfig, RagEmbeddingConfig, RagStoreConfig, RagSourceConfig } from "./config";
+export type { RagConfig, RagEmbeddingConfig, RagStoreConfig, RagSourceConfig, RagSearchConfig } from "./config";
 export { createDataSource, createFileDataSource, createRestDataSource, loadPathDocuments, loadPathSignature } from "./data-source";
 export type { DataSource, SourceDocument } from "./data-source";
 export { RagStore, createStore } from "./store";
 export type { RagStoreLike, SourceStat, KeywordHit } from "./store";
-export { hybridSearch } from "./search";
-export type { SearchResult } from "./search";
+export { hybridSearch, keywordSearchRemote, vectorSearchRemote } from "./search";
+export type { SearchResult, RemoteHit } from "./search";
 export { chunkDocument } from "./chunker";
 export type { Chunk } from "./chunker";
